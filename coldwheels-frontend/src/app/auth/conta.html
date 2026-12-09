@@ -1,0 +1,39 @@
+<main class="conta">
+  @switch (modo) {
+    @case ('entrada') {
+      <h1>Entrar no ColdWheels</h1>
+      @if (auth.indisponivel()) {
+        <p role="alert">O serviço de acesso está indisponível.</p>
+        <button type="button" (click)="recarregar()">Tentar novamente</button>
+      } @else {
+        <p>Na tela de acesso, entre com seu e-mail ou escolha “Cadastre-se” para criar sua conta.</p>
+        <a class="acao" [href]="auth.loginUrl">Entrar ou criar conta</a>
+      }
+    }
+    @case ('catalogo') {
+      <h1>Catálogo</h1>
+      @if (carregando()) { <p role="status">Carregando produtos…</p> }
+      @else if (erro()) {
+        <p role="alert">Não foi possível carregar os produtos.</p>
+        <button type="button" (click)="listar()">Tentar novamente</button>
+      } @else {
+        <ul class="produtos">
+          @for (p of produtos(); track p.tipo + '-' + p.id) {
+            <li>
+              @if (p.imagemUrl) {
+                <img [src]="p.imagemUrl" [alt]="p.nome">
+              }
+              <small>{{ p.tipo }}</small><strong>{{ p.nome }}</strong>
+              <span>{{ p.preco | currency:'BRL':'symbol':'1.2-2' }}</span>
+            </li>
+          } @empty { <li>Nenhum produto disponível.</li> }
+        </ul>
+      }
+    }
+    @default {
+      <h1>Acesso restrito</h1>
+      <p>Sua conta não tem permissão para acessar este recurso.</p>
+      @if (auth.sessao().roles.length) { <a routerLink="/">Voltar ao início</a> }
+    }
+  }
+</main>

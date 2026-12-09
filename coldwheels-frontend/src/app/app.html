@@ -1,5 +1,6 @@
 <div class="app-layout">
   
+  @if (auth.admin()) {
   <!-- Fundo escurecido translúcido (Backdrop com desfoque) -->
   @if (sidebarService.aberta()) {
     <div class="sidebar-backdrop" (click)="sidebarService.fechar()"></div>
@@ -73,9 +74,16 @@
     </div>
 
   </aside>
+  }
 
   <!-- Conteúdo Principal da Aplicação -->
   <div class="page-content">
+    @if (auth.sessao().autenticado) {
+      <nav aria-label="Sessão" class="conta-sessao" [class.painel]="auth.admin()">
+        <span>{{ auth.sessao().nome || auth.sessao().email }}</span>
+        <a [href]="auth.logoutUrl">Sair</a>
+      </nav>
+    }
     <router-outlet />
   </div>
 

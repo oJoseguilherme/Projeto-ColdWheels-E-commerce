@@ -5,6 +5,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import io.github.ojoseguilherme.model.Arquivo;
 import io.github.ojoseguilherme.service.ArquivoService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
     name = "Arquivos",
     description = "Endpoints para visualização e download de arquivos armazenados no Object Storage S3"
 )
+@RolesAllowed({"ADMIN", "CLIENTE"})
 public class ArquivoResource {
 
     @Inject
@@ -45,6 +47,7 @@ public class ArquivoResource {
         }
 
         CacheControl cache = new CacheControl();
+        cache.setPrivate(true);
         cache.setMaxAge(86400);
 
         Response.ResponseBuilder builder = Response.ok(output, contentType)
@@ -73,6 +76,7 @@ public class ArquivoResource {
         };
 
         CacheControl cache = new CacheControl();
+        cache.setPrivate(true);
         cache.setMaxAge(3600);
 
         return Response.ok(output, arquivo.getContentType())

@@ -1,0 +1,7 @@
+# Configuração local com credenciais
+.env
+**/.env
+.env.local
+**/.env.local
+tests/keycloak/node_modules/
+tests/keycloak/test-results/
