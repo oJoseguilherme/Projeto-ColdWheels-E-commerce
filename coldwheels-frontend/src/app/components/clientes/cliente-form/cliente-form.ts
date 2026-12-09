@@ -24,6 +24,7 @@ import {
   Estado,
   Municipio
 } from '../../../models/cliente.model';
+import { AuthService } from '../../../auth/auth.service';
 import { ClienteService } from '../../../services/cliente.service';
 import { GeografiaService } from '../../../services/geografia.service';
 import { ViaCepService } from '../../../services/via-cep.service';
@@ -219,6 +220,7 @@ export class ClienteForm implements OnInit {
   });
 
   constructor(
+    readonly auth: AuthService,
     private readonly clienteService: ClienteService,
     private readonly geografiaService: GeografiaService,
     private readonly viaCepService: ViaCepService,
@@ -227,7 +229,15 @@ export class ClienteForm implements OnInit {
     private readonly snackBar: MatSnackBar
   ) {}
 
+  get cadastroProprio(): boolean {
+    return this.route.snapshot.data['acesso'] === 'cadastro';
+  }
+
   ngOnInit(): void {
+    if (this.cadastroProprio) {
+      this.form.patchValue({nome: this.auth.sessao().nome, email: this.auth.sessao().email});
+      this.form.controls.email.disable();
+    }
     const cliente = this.route.snapshot.data['cliente'] as Cliente | undefined;
 
     this.carregarEstados();
@@ -467,7 +477,8 @@ export class ClienteForm implements OnInit {
   }
 
   private cadastrar(cliente: ClienteRequest): void {
-    this.clienteService.create(cliente).subscribe({
+    const salvar = this.cadastroProprio ? this.auth.completar(cliente) : this.clienteService.create(cliente);
+    salvar.subscribe({
       next: () => {
         this.snackBar.open(
           'Cliente cadastrado com sucesso.',
@@ -475,7 +486,7 @@ export class ClienteForm implements OnInit {
           { duration: 2500 }
         );
 
-        this.router.navigate(['/clientes']);
+        this.router.navigate([this.cadastroProprio ? '/catalogo' : '/clientes']);
       },
       error: (error: HttpErrorResponse) => {
         this.salvando.set(false);

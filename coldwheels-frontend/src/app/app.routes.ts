@@ -20,7 +20,10 @@ import { Marcas } from './components/marcas/marcas';
 import { Pedidos } from './components/pedidos/pedidos';
 import { AdminForm } from './components/administradores/admin-form/admin-form';
 
-export const routes: Routes = [
+import { acesso } from './auth/auth.guard';
+import { Conta } from './auth/conta';
+
+const admin: Routes = [
 
   { path: '', component: Home, title: 'ColdWheels Admin' },
   { path: 'produtos', component: Produtos, title: 'Gerenciar Produtos - ColdWheels' },
@@ -57,4 +60,13 @@ export const routes: Routes = [
     resolve: { cliente: clienteResolver }
   }
 
+];
+
+export const routes: Routes = [
+  { path: 'entrar', component: Conta, canActivate: [acesso], data: { acesso: 'entrada' } },
+  { path: 'catalogo', component: Conta, canActivate: [acesso], data: { acesso: 'catalogo' } },
+  { path: 'completar-cadastro', component: ClienteForm, canActivate: [acesso], data: { acesso: 'cadastro' } },
+  { path: 'sem-acesso', component: Conta, canActivate: [acesso], data: { acesso: 'negado' } },
+  ...admin.map(route => ({ ...route, canActivate: [acesso] })),
+  { path: '**', redirectTo: '' }
 ];

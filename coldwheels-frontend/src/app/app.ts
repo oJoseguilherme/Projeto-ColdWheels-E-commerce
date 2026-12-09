@@ -8,6 +8,7 @@ import { filter } from 'rxjs/operators';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 
+import { AuthService } from './auth/auth.service';
 import { SidebarService } from './services/sidebar.service';
 
 @Component({
@@ -24,6 +25,7 @@ import { SidebarService } from './services/sidebar.service';
   templateUrl: './app.html',
 })
 export class App implements OnInit, OnDestroy {
+  readonly auth = inject(AuthService);
   protected readonly title = signal('coldwheels-frontend');
 
   private readonly document = inject(DOCUMENT);

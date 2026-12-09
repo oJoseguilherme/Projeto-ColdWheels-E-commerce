@@ -1,7 +1,7 @@
 <mat-toolbar color="primary" class="toolbar">
   <div class="toolbar-content">
     <div class="brand">
-      <button mat-icon-button routerLink="/clientes" class="menu-btn" title="Voltar para clientes">
+      <button mat-icon-button [routerLink]="cadastroProprio ? '/' : '/clientes'" class="menu-btn" title="Voltar para clientes">
         <mat-icon>arrow_back</mat-icon>
       </button>
       <a routerLink="/" class="toolbar-brand-link" title="ColdWheels">
@@ -12,7 +12,7 @@
     <div class="user-profile">
       <div class="profile-box">
         <mat-icon>person</mat-icon>
-        <span>{{ modoEdicao() ? 'Editar Cliente' : 'Novo Cliente' }}</span>
+        <span>{{ modoEdicao() ? 'Editar Cliente' : (cadastroProprio ? 'Completar meu cadastro' : 'Novo Cliente') }}</span>
       </div>
     </div>
   </div>
@@ -326,7 +326,7 @@
       <button
         mat-stroked-button
         type="button"
-        routerLink="/clientes"
+        [routerLink]="cadastroProprio ? '/' : '/clientes'"
         [disabled]="salvando()"
       >
         <mat-icon>arrow_back</mat-icon> Cancelar
