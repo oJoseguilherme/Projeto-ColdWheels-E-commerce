@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { catchError, of, tap } from 'rxjs';
 import { Cliente, ClienteRequest } from '../models/cliente.model';
 
@@ -48,7 +49,9 @@ export function inicioDaSessao(s: Sessao): string {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
   private acaoPendente: (() => void) | null = null;
+  private urlRetorno: string | null = null;
 
   private readonly _modalAberto = signal<boolean>(false);
   private readonly _mensagemModal = signal<string>('');
@@ -77,13 +80,24 @@ export class AuthService {
     }
     this._mensagemModal.set(mensagem);
     this.acaoPendente = aoAutenticar ?? null;
-    this._modalAberto.set(true);
+    this.urlRetorno = this.router.url && !this.router.url.startsWith('/entrar') ? this.router.url : null;
+    this._modalAberto.set(false);
+    void this.router.navigate(['/entrar']);
   }
 
   abrirModalLogin(mensagem = 'Entre na sua conta ColdWheels ou crie uma agora para comprar e acompanhar pedidos.'): void {
     this._mensagemModal.set(mensagem);
     this.acaoPendente = null;
-    this._modalAberto.set(true);
+    this.urlRetorno = this.router.url && !this.router.url.startsWith('/entrar') ? this.router.url : null;
+    this._modalAberto.set(false);
+    void this.router.navigate(['/entrar']);
+  }
+
+  consumirUrlRetorno(): string | null {
+    const url = this.urlRetorno;
+    this.urlRetorno = null;
+    this._mensagemModal.set('');
+    return url;
   }
 
   fecharModalLogin(): void {

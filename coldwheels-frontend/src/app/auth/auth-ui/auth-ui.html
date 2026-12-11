@@ -1,0 +1,213 @@
+<div class="auth-ui-shell" [class.auth-ui-modal]="emModal">
+  <!-- Coluna esquerda: Formulário -->
+  <section class="auth-ui-left">
+    @if (emModal) {
+      <button
+        type="button"
+        class="auth-ui-close"
+        (click)="fechar.emit()"
+        aria-label="Fechar janela de autenticação"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+    } @else {
+      <a routerLink="/" class="auth-ui-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Voltar para a loja</span>
+      </a>
+    }
+
+    <div class="auth-ui-form-box">
+      @if (isSignIn()) {
+        <form class="auth-ui-form" (ngSubmit)="entrar()" autocomplete="on">
+          <header class="auth-ui-header">
+            <span class="auth-ui-brand">COLDWHEELS</span>
+            <h1>Entrar na sua conta</h1>
+            <p>{{ subtituloCustom || 'Informe seu e-mail e senha abaixo para acessar sua conta' }}</p>
+          </header>
+
+          <div class="auth-ui-fields">
+            <div class="auth-ui-field">
+              <label for="auth-login-email">E-mail</label>
+              <input
+                id="auth-login-email"
+                name="email"
+                type="email"
+                [(ngModel)]="email"
+                placeholder="voce@coldwheels.local"
+                autocomplete="username"
+                spellcheck="false"
+                enterkeyhint="next"
+                required
+              />
+            </div>
+
+            <div class="auth-ui-field">
+              <label for="auth-login-password">Senha</label>
+              <div class="auth-ui-password-wrap">
+                <input
+                  id="auth-login-password"
+                  name="password"
+                  [type]="mostrarSenha() ? 'text' : 'password'"
+                  [(ngModel)]="senha"
+                  placeholder="Sua senha"
+                  autocomplete="current-password"
+                  enterkeyhint="done"
+                  required
+                />
+                <button
+                  type="button"
+                  class="auth-ui-eye-btn"
+                  (click)="alternarVisibilidadeSenha()"
+                  [attr.aria-label]="mostrarSenha() ? 'Ocultar senha' : 'Mostrar senha'"
+                  [attr.aria-pressed]="mostrarSenha()"
+                >
+                  @if (mostrarSenha()) {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                      <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                      <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                      <path d="m2 2 20 20" />
+                    </svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  }
+                </button>
+              </div>
+            </div>
+
+            @if (mensagemErro()) {
+              <p class="auth-ui-error" role="alert">{{ mensagemErro() }}</p>
+            }
+
+            <button type="submit" class="auth-ui-submit" [disabled]="enviando()">
+              {{ enviando() ? 'Entrando...' : 'Entrar' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <form class="auth-ui-form" (ngSubmit)="registrar()" autocomplete="on">
+          <header class="auth-ui-header">
+            <span class="auth-ui-brand">COLDWHEELS</span>
+            <h1>Criar uma conta</h1>
+            <p>Preencha seus dados abaixo para começar na ColdWheels</p>
+          </header>
+
+          <div class="auth-ui-fields">
+            <div class="auth-ui-field">
+              <label for="auth-signup-name">Nome completo</label>
+              <input
+                id="auth-signup-name"
+                name="fullname"
+                type="text"
+                [(ngModel)]="nome"
+                placeholder="João Silva"
+                autocomplete="name"
+                enterkeyhint="next"
+                required
+              />
+            </div>
+
+            <div class="auth-ui-field">
+              <label for="auth-signup-email">E-mail</label>
+              <input
+                id="auth-signup-email"
+                name="email"
+                type="email"
+                [(ngModel)]="email"
+                placeholder="voce@exemplo.com"
+                autocomplete="username"
+                spellcheck="false"
+                enterkeyhint="next"
+                required
+              />
+            </div>
+
+            <div class="auth-ui-field">
+              <label for="auth-signup-password">Senha</label>
+              <div class="auth-ui-password-wrap">
+                <input
+                  id="auth-signup-password"
+                  name="new-password"
+                  [type]="mostrarSenha() ? 'text' : 'password'"
+                  [(ngModel)]="senha"
+                  placeholder="Mínimo 6 caracteres"
+                  autocomplete="new-password"
+                  minlength="6"
+                  enterkeyhint="done"
+                  required
+                />
+                <button
+                  type="button"
+                  class="auth-ui-eye-btn"
+                  (click)="alternarVisibilidadeSenha()"
+                  [attr.aria-label]="mostrarSenha() ? 'Ocultar senha' : 'Mostrar senha'"
+                  [attr.aria-pressed]="mostrarSenha()"
+                >
+                  @if (mostrarSenha()) {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                      <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                      <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                      <path d="m2 2 20 20" />
+                    </svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  }
+                </button>
+              </div>
+            </div>
+
+            @if (mensagemErro()) {
+              <p class="auth-ui-error" role="alert">{{ mensagemErro() }}</p>
+            }
+
+            <button type="submit" class="auth-ui-submit" [disabled]="enviando()">
+              {{ enviando() ? 'Criando conta...' : 'Criar conta' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      <div class="auth-ui-switch">
+        <span>{{ isSignIn() ? 'Ainda não tem uma conta?' : 'Já possui uma conta?' }}</span>
+        <button type="button" class="auth-ui-link" (click)="alternarModo()">
+          {{ isSignIn() ? 'Criar conta' : 'Entrar' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Coluna direita: Visual + Citação Typewriter -->
+  <aside
+    class="auth-ui-right"
+    [attr.aria-label]="conteudoAtual().imageAlt"
+  >
+    <div
+      class="auth-ui-bg"
+      [style.backgroundImage]="'url(' + conteudoAtual().imageSrc + ')'"
+    ></div>
+    <div class="auth-ui-overlay"></div>
+    <div class="auth-ui-bottom-fade"></div>
+
+    <div class="auth-ui-quote-wrap">
+      <blockquote class="auth-ui-quote">
+        <p class="auth-ui-quote-text">
+          “<span>{{ textoDigitado() }}</span><span class="auth-ui-cursor" aria-hidden="true">|</span>”
+        </p>
+        <cite class="auth-ui-quote-author">— {{ conteudoAtual().quoteAuthor }}</cite>
+      </blockquote>
+    </div>
+  </aside>
+</div>

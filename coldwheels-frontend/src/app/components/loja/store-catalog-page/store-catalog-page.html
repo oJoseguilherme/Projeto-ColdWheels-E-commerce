@@ -39,7 +39,7 @@
       } @else {
         <div class="cw-products-grid" [class.cw-pistas-grid]="tipo() === 'pistas'">
           @for (produto of itensFiltrados(); track produto.tipo + '-' + produto.id) {
-            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5">
+            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5" style="cursor: pointer" (click)="abrirProduto(produto)">
               <div class="cw-product-img-wrap">
                 <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
               </div>
@@ -62,7 +62,7 @@
                   <span>{{ i18n.t().produtos.freteGratis }}</span>
                 </div>
 
-                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(produto)">
+                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="$event.stopPropagation(); adicionarAoCarrinho(produto)">
                   <mat-icon>add_shopping_cart</mat-icon>
                   <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
                 </button>

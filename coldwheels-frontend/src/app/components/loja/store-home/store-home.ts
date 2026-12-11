@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -528,7 +529,14 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  private readonly router = inject(Router);
+
   // Ação de Compra: exige login apenas ao adicionar ao carrinho!
+  abrirProduto(produto: ProdutoVitrine): void {
+    const tipoSlug = produto.tipo === 'CARRINHO' ? 'carro' : 'pista';
+    void this.router.navigate(['/loja/produto', tipoSlug, produto.id]);
+  }
+
   adicionarAoCarrinho(produto: ProdutoVitrine): void {
     this.auth.exigirLogin(
       this.i18n.t().toasts.exigirLogin,

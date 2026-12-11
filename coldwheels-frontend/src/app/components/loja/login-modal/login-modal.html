@@ -1,133 +1,17 @@
 @if (auth.modalAberto()) {
   <div class="cw-modal-backdrop" (click)="auth.fecharModalLogin()">
-    <div class="cw-modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
-      <button type="button" class="cw-modal-close" (click)="auth.fecharModalLogin()" aria-label="Fechar">
-        <mat-icon>close</mat-icon>
-      </button>
-
-      <div class="cw-modal-header">
-        <div class="cw-modal-badge">
-          <mat-icon>ac_unit</mat-icon>
-          <span>{{ i18n.t().login.badge }}</span>
-        </div>
-        <h2 id="loginModalTitle">
-          {{ modo() === 'login' ? i18n.t().login.tituloEntrar : i18n.t().login.tituloCriar }}
-        </h2>
-        <p>{{ auth.mensagemModal() }}</p>
-      </div>
-
-      <div class="cw-modal-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          [class.active]="modo() === 'login'"
-          (click)="trocarModo('login')"
-        >
-          {{ i18n.t().login.abaEntrar }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [class.active]="modo() === 'registro'"
-          (click)="trocarModo('registro')"
-        >
-          {{ i18n.t().login.abaCriar }}
-        </button>
-      </div>
-
-      @if (modo() === 'login') {
-        <form class="cw-modal-form" (ngSubmit)="entrar()">
-          <label class="cw-field">
-            <span>{{ i18n.t().login.email }}</span>
-            <input
-              type="email"
-              name="email"
-              [(ngModel)]="email"
-              [placeholder]="i18n.t().login.emailPlaceholder"
-              autocomplete="email"
-              required
-            />
-          </label>
-
-          <label class="cw-field">
-            <span>{{ i18n.t().login.senha }}</span>
-            <input
-              type="password"
-              name="senha"
-              [(ngModel)]="senha"
-              [placeholder]="i18n.t().login.senhaPlaceholder"
-              autocomplete="current-password"
-              required
-            />
-          </label>
-
-          @if (erro()) {
-            <div class="cw-error-msg" role="alert">{{ erro() }}</div>
-          }
-
-          <button type="submit" class="cw-btn-primary" [disabled]="carregando()">
-            {{ carregando() ? i18n.t().login.btnAutenticando : i18n.t().login.btnEntrar }}
-          </button>
-        </form>
-      } @else {
-        <form class="cw-modal-form" (ngSubmit)="criarConta()">
-          <label class="cw-field">
-            <span>{{ i18n.t().login.nomeCompleto }}</span>
-            <input
-              type="text"
-              name="nome"
-              [(ngModel)]="nome"
-              [placeholder]="i18n.t().login.nomePlaceholder"
-              autocomplete="name"
-              required
-            />
-          </label>
-
-          <label class="cw-field">
-            <span>{{ i18n.t().login.email }}</span>
-            <input
-              type="email"
-              name="emailRegistro"
-              [(ngModel)]="email"
-              [placeholder]="i18n.t().login.emailPlaceholder"
-              autocomplete="email"
-              required
-            />
-          </label>
-
-          <label class="cw-field">
-            <span>{{ i18n.t().login.senhaMin }}</span>
-            <input
-              type="password"
-              name="senhaRegistro"
-              [(ngModel)]="senha"
-              [placeholder]="i18n.t().login.senhaCriarPlaceholder"
-              autocomplete="new-password"
-              required
-            />
-          </label>
-
-          <label class="cw-field">
-            <span>{{ i18n.t().login.confirmarSenha }}</span>
-            <input
-              type="password"
-              name="confirmarSenha"
-              [(ngModel)]="confirmarSenha"
-              [placeholder]="i18n.t().login.confirmarPlaceholder"
-              autocomplete="new-password"
-              required
-            />
-          </label>
-
-          @if (erro()) {
-            <div class="cw-error-msg" role="alert">{{ erro() }}</div>
-          }
-
-          <button type="submit" class="cw-btn-primary" [disabled]="carregando()">
-            {{ carregando() ? i18n.t().login.btnCriando : i18n.t().login.btnCriar }}
-          </button>
-        </form>
-      }
+    <div
+      class="cw-modal-container"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Autenticação ColdWheels"
+    >
+      <app-auth-ui
+        [emModal]="true"
+        [subtituloCustom]="auth.mensagemModal()"
+        (fechar)="auth.fecharModalLogin()"
+      />
     </div>
   </div>
 }

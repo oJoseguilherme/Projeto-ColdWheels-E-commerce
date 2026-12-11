@@ -15,6 +15,7 @@ import { clienteResolver } from './resolvers/cliente-resolver';
 import { Home } from './components/home/home';
 import { StoreHomeComponent } from './components/loja/store-home/store-home';
 import { StoreCatalogPageComponent } from './components/loja/store-catalog-page/store-catalog-page';
+import { StoreProductDetailComponent } from './components/loja/store-product-detail/store-product-detail';
 import { Produtos } from './components/produtos/produtos';
 import { Estoque } from './components/estoque/estoque';
 import { FornecedoresComponent } from './components/fornecedores/fornecedores';
@@ -68,6 +69,7 @@ export const routes: Routes = [
   { path: '', component: StoreHomeComponent, title: 'ColdWheels — Miniaturas & Pistas | Ofertas 12/12' },
   { path: 'loja/carros', component: StoreCatalogPageComponent, data: { tipo: 'carros' }, title: 'ColdWheels — Carros Die-Cast' },
   { path: 'loja/pistas', component: StoreCatalogPageComponent, data: { tipo: 'pistas' }, title: 'ColdWheels — Pistas & Loops' },
+  { path: 'loja/produto/:tipo/:id', component: StoreProductDetailComponent, title: 'ColdWheels — Detalhes do Produto' },
   { path: 'entrar', component: Conta, canActivate: [acesso], data: { acesso: 'entrada' } },
   { path: 'catalogo', component: Conta, canActivate: [acesso], data: { acesso: 'catalogo' } },
   { path: 'completar-cadastro', component: ClienteForm, canActivate: [acesso], data: { acesso: 'cadastro' } },

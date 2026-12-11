@@ -48,10 +48,10 @@ const SHOWCASE_CARROS_3D: { keywords: string[]; pngUrl: string }[] = [
 ];
 
 const SHOWCASE_PISTAS_3D: { keywords: string[]; pngUrl: string }[] = [
-  { keywords: ['loop', 'campeonato'], pngUrl: '/assets/showcase/pista-loop.png' },
-  { keywords: ['super lancamento', 'lancamento', 'lanca'], pngUrl: '/assets/showcase/pista-lancamento.png' },
-  { keywords: ['sprint', 'racing'], pngUrl: '/assets/showcase/pista-sprint.png' },
-  { keywords: ['equilibrio', 'balance', 'steam'], pngUrl: '/assets/showcase/pista-equilibrio.png' }
+  { keywords: ['loop', 'campeonato'], pngUrl: '/assets/showcase/pista-loop.png?v=2' },
+  { keywords: ['super lancamento', 'lancamento', 'lanca'], pngUrl: '/assets/showcase/pista-lancamento.png?v=2' },
+  { keywords: ['sprint', 'racing'], pngUrl: '/assets/showcase/pista-sprint.png?v=2' },
+  { keywords: ['equilibrio', 'balance', 'steam'], pngUrl: '/assets/showcase/pista-equilibrio.png?v=2' }
 ];
 
 @Component({
@@ -301,6 +301,11 @@ export class StoreCatalogPageComponent implements OnInit, OnDestroy {
     if (prod) {
       this.adicionarAoCarrinho(prod);
     }
+  }
+
+  abrirProduto(produto: CatalogoItem): void {
+    const tipoSlug = produto.tipo === 'CARRINHO' ? 'carro' : 'pista';
+    void this.router.navigate(['/loja/produto', tipoSlug, produto.id]);
   }
 
   adicionarAoCarrinho(produto: CatalogoItem): void {

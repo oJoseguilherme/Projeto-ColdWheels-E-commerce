@@ -1,0 +1,374 @@
+<div class="cw-pdp-page">
+  <app-store-header
+    [termoBusca]="termoBusca()"
+    (termoBuscaChange)="onBuscaChange($event)"
+    (navegarSecao)="onNavegarSecao($event)"
+    (abrirCarrinho)="abrirCarrinho()"
+  />
+
+  <main class="cw-pdp-main">
+    @if (carregando()) {
+      <div class="cw-pdp-card cw-pdp-skeleton-wrap">
+        <div class="cw-skel cw-skel-gallery"></div>
+        <div class="cw-skel cw-skel-info"></div>
+        <div class="cw-skel cw-skel-buybox"></div>
+      </div>
+    } @else if (naoEncontrado() || !produto()) {
+      <section class="cw-pdp-not-found">
+        <mat-icon>inventory_2</mat-icon>
+        <h1>Produto não encontrado</h1>
+        <p>Este item pode ter sido removido ou o endereço está incorreto.</p>
+        <a routerLink="/" class="cw-btn-primary">Voltar para a vitrine</a>
+      </section>
+    } @else {
+      @let p = produto()!;
+
+      <!-- Breadcrumb estilo Mercado Livre -->
+      <nav class="cw-pdp-breadcrumb" aria-label="Navegação estrutural">
+        <div class="cw-breadcrumb-left">
+          <a [routerLink]="p.tipoSlug === 'carro' ? '/loja/carros' : '/loja/pistas'" class="cw-back-link">
+            Voltar à lista
+          </a>
+          <span class="cw-sep">|</span>
+          <a routerLink="/">Início</a>
+          <mat-icon>chevron_right</mat-icon>
+          <a [routerLink]="p.tipoSlug === 'carro' ? '/loja/carros' : '/loja/pistas'">
+            {{ p.tipoSlug === 'carro' ? 'Carros Die-Cast' : 'Pistas & Loops' }}
+          </a>
+          <mat-icon>chevron_right</mat-icon>
+          <span class="cw-crumb-current">{{ p.categoriaNome }}</span>
+        </div>
+
+        <button type="button" class="cw-share-btn" (click)="compartilhar()">
+          <mat-icon>share</mat-icon>
+          <span>Compartilhar</span>
+        </button>
+      </nav>
+
+      <!-- Card principal branco: 3 colunas estilo Mercado Livre -->
+      <article class="cw-pdp-card">
+        <div class="cw-pdp-top-grid">
+          <!-- COLUNA 1: Galeria de imagens -->
+          <section class="cw-pdp-gallery" aria-label="Fotos do produto">
+            <div class="cw-gallery-thumbs">
+              @for (img of p.imagens; track img; let i = $index) {
+                <button
+                  type="button"
+                  class="cw-thumb-btn"
+                  [class.active]="imagemAtivaIndex() === i"
+                  (mouseenter)="selecionarImagem(i)"
+                  (click)="selecionarImagem(i)"
+                  [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + p.nome"
+                >
+                  <img [src]="img" [alt]="p.nome + ' miniatura ' + (i + 1)" />
+                </button>
+              }
+            </div>
+
+            <div class="cw-gallery-stage">
+              <span class="cw-stage-badge">OFERTA 12/12</span>
+              <img [src]="imagemAtiva()" [alt]="p.nome" class="cw-stage-img" />
+              @if (p.imagens.length > 1) {
+                <span class="cw-gallery-counter">{{ imagemAtivaIndex() + 1 }} / {{ p.imagens.length }}</span>
+              }
+            </div>
+          </section>
+
+          <!-- COLUNA 2: Título, preço, atributos e resumo -->
+          <section class="cw-pdp-info">
+            <div class="cw-info-meta-row">
+              <span class="cw-condition">Novo &nbsp;|&nbsp; Colecionável Oficial</span>
+              <button
+                type="button"
+                class="cw-fav-btn"
+                [class.active]="favorito()"
+                (click)="alternarFavorito()"
+                [attr.aria-label]="favorito() ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
+              >
+                <mat-icon>{{ favorito() ? 'favorite' : 'favorite_border' }}</mat-icon>
+              </button>
+            </div>
+
+            <div class="cw-bestseller-row">
+              <span class="cw-bestseller-tag">MAIS VENDIDO</span>
+              <span class="cw-bestseller-cat">em {{ p.categoriaNome }}</span>
+            </div>
+
+            <h1 class="cw-pdp-title">{{ p.nome }}</h1>
+
+            <div class="cw-rating-row" aria-label="Avaliação 4.9 de 5 estrelas">
+              <span class="cw-rating-score">4.9</span>
+              <span class="cw-stars" aria-hidden="true">★★★★★</span>
+              <span class="cw-rating-count">(Colecionadores ColdWheels)</span>
+            </div>
+
+            <!-- Bloco de preço ML -->
+            <div class="cw-pdp-price-block">
+              <span class="cw-pdp-old-price">{{ formatarMoeda(p.precoOriginal) }}</span>
+              <div class="cw-pdp-price-row">
+                <strong class="cw-pdp-price">{{ formatarMoeda(p.preco) }}</strong>
+                <span class="cw-pdp-discount">{{ p.descontoPercentual }}% OFF</span>
+              </div>
+              <p class="cw-pdp-installments">
+                em <strong>6x {{ calcularParcela(p.preco) }} sem juros</strong>
+              </p>
+              <button
+                type="button"
+                class="cw-link-inline"
+                (click)="mostrarPagamentos.set(!mostrarPagamentos())"
+              >
+                {{ mostrarPagamentos() ? 'Ocultar meios de pagamento' : 'Ver os meios de pagamento' }}
+              </button>
+
+              @if (mostrarPagamentos()) {
+                <div class="cw-payment-box">
+                  <div><mat-icon>pix</mat-icon> <strong>Pix:</strong> aprovação imediata</div>
+                  <div><mat-icon>credit_card</mat-icon> <strong>Cartão de crédito:</strong> até 6x sem juros</div>
+                  <div><mat-icon>receipt_long</mat-icon> <strong>Boleto bancário:</strong> compensação em 1 dia útil</div>
+                </div>
+              }
+            </div>
+
+            <!-- Destaque de Cor / Coleção -->
+            <div class="cw-variant-block">
+              <span class="cw-variant-label">
+                {{ p.destaqueLabel }}: <strong>{{ p.destaqueValor }}</strong>
+              </span>
+              <div class="cw-variant-pill active">
+                @if (p.corHex) {
+                  <span class="cw-color-dot" [style.backgroundColor]="p.corHex"></span>
+                }
+                <span>{{ p.destaqueValor }}</span>
+              </div>
+            </div>
+
+            <!-- O que você precisa saber sobre este produto -->
+            <div class="cw-highlights-block">
+              <h2>O que você precisa saber sobre este produto</h2>
+              <ul>
+                @for (item of p.bullets; track item) {
+                  <li>{{ item }}</li>
+                }
+              </ul>
+            </div>
+          </section>
+
+          <!-- COLUNA 3: Buy Box (Caixa de compra estilo Mercado Livre) -->
+          <aside class="cw-pdp-buybox" aria-label="Opções de compra">
+            <div class="cw-shipping-box">
+              <div class="cw-shipping-title">
+                <mat-icon>local_shipping</mat-icon>
+                <span><strong>Frete grátis</strong> para todo o Brasil</span>
+              </div>
+              <p class="cw-shipping-sub">
+                Envio rápido com proteção reforçada
+                <span class="cw-full-badge">
+                  <mat-icon>bolt</mat-icon> FULL
+                </span>
+              </p>
+            </div>
+
+            <div class="cw-stock-box">
+              @if (p.estoque > 0) {
+                <strong class="cw-stock-ok">Estoque disponível</strong>
+                <div class="cw-qty-row">
+                  <label for="pdp-qty">Quantidade:</label>
+                  <select
+                    id="pdp-qty"
+                    [value]="quantidade()"
+                    (change)="alterarQuantidadeSelecionada($any($event.target).value)"
+                  >
+                    @for (q of opcoesQuantidade(); track q) {
+                      <option [value]="q">{{ q }} {{ q === 1 ? 'unidade' : 'unidades' }}</option>
+                    }
+                  </select>
+                  <span class="cw-qty-avail">({{ p.estoque }} disponíveis)</span>
+                </div>
+              } @else {
+                <strong class="cw-stock-empty">Produto esgotado no momento</strong>
+              }
+            </div>
+
+            <div class="cw-buy-actions">
+              <button
+                type="button"
+                class="cw-btn-buy-now"
+                [disabled]="p.estoque <= 0"
+                (click)="comprarAgora()"
+              >
+                Comprar agora
+              </button>
+              <button
+                type="button"
+                class="cw-btn-add-cart"
+                [disabled]="p.estoque <= 0"
+                (click)="adicionarAoCarrinho(false)"
+              >
+                Adicionar ao carrinho
+              </button>
+            </div>
+
+            <div class="cw-seller-box">
+              <div class="cw-seller-row">
+                <span class="cw-seller-label">Vendido por</span>
+                <strong class="cw-seller-name">
+                  ColdWheels Oficial
+                  <mat-icon aria-hidden="true">verified</mat-icon>
+                </strong>
+              </div>
+              @if (p.fornecedorNome) {
+                <span class="cw-seller-extra">Fornecedor homologado: {{ p.fornecedorNome }}</span>
+              }
+            </div>
+
+            <ul class="cw-guarantees">
+              <li>
+                <mat-icon>undo</mat-icon>
+                <span><strong>Devolução grátis.</strong> Você tem 30 dias a partir da data de recebimento.</span>
+              </li>
+              <li>
+                <mat-icon>verified_user</mat-icon>
+                <span><strong>Compra Garantida.</strong> Receba o produto que está esperando ou devolvemos o dinheiro.</span>
+              </li>
+              <li>
+                <mat-icon>workspace_premium</mat-icon>
+                <span><strong>Garantia ColdWheels.</strong> Produto original para colecionadores.</span>
+              </li>
+            </ul>
+          </aside>
+        </div>
+
+        <hr class="cw-pdp-divider" />
+
+        <!-- Ficha Técnica estilo Mercado Livre -->
+        <section class="cw-pdp-section">
+          <h2>Características do produto</h2>
+
+          <div class="cw-specs-grid">
+            <div class="cw-spec-group">
+              <h3>Características principais</h3>
+              <table class="cw-spec-table">
+                <tbody>
+                  @for (spec of p.specsPrincipais; track spec.label) {
+                    <tr>
+                      <th>{{ spec.label }}</th>
+                      <td>{{ spec.value }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="cw-spec-group">
+              <h3>Outros detalhes</h3>
+              <table class="cw-spec-table">
+                <tbody>
+                  @for (spec of p.specsExtras; track spec.label) {
+                    <tr>
+                      <th>{{ spec.label }}</th>
+                      <td>{{ spec.value }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <hr class="cw-pdp-divider" />
+
+        <!-- Descrição -->
+        <section class="cw-pdp-section">
+          <h2>Descrição</h2>
+          <p class="cw-pdp-description">{{ p.descricao }}</p>
+        </section>
+      </article>
+
+      <!-- Produtos Relacionados -->
+      @if (relacionados().length > 0) {
+        <section class="cw-related-section">
+          <h2>Quem viu este produto também comprou</h2>
+          <div class="cw-related-grid">
+            @for (rel of relacionados(); track rel.id) {
+              <article class="cw-related-card" (click)="abrirRelacionado(rel)">
+                <div class="cw-related-img">
+                  <img [src]="rel.imagemUrl" [alt]="rel.nome" loading="lazy" />
+                </div>
+                <div class="cw-related-body">
+                  <span class="cw-related-cat">{{ rel.categoriaNome }}</span>
+                  <h3>{{ rel.nome }}</h3>
+                  <span class="cw-related-old">{{ formatarMoeda(rel.precoOriginal) }}</span>
+                  <div class="cw-related-price-row">
+                    <strong>{{ formatarMoeda(rel.preco) }}</strong>
+                    <span>{{ rel.descontoPercentual }}% OFF</span>
+                  </div>
+                  <span class="cw-related-ship">Frete grátis</span>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+    }
+  </main>
+
+  <!-- Drawer do carrinho -->
+  @if (carrinhoAberto()) {
+    <div class="cw-cart-backdrop" (click)="fecharCarrinho()">
+      <aside class="cw-cart-drawer" (click)="$event.stopPropagation()">
+        <div class="cw-cart-drawer-header">
+          <h3>{{ i18n.t().carrinho.titulo }} ({{ cart.totalItens() }})</h3>
+          <button type="button" class="cw-cart-close" (click)="fecharCarrinho()" aria-label="Fechar carrinho">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <div class="cw-cart-drawer-body">
+          @if (cart.itens().length === 0) {
+            <div class="cw-cart-empty">
+              <mat-icon>shopping_cart</mat-icon>
+              <p>{{ i18n.t().carrinho.vazioTitulo }}</p>
+            </div>
+          } @else {
+            @for (item of cart.itens(); track item.tipo + '-' + item.id) {
+              <div class="cw-cart-item">
+                <img [src]="item.imagemUrl" [alt]="item.nome" />
+                <div class="cw-cart-item-info">
+                  <strong>{{ item.nome }}</strong>
+                  <span class="cw-cart-item-price">{{ formatarMoeda(item.preco) }}</span>
+                  <div class="cw-cart-qty-ctrl">
+                    <button type="button" (click)="cart.alterarQuantidade(item.id, item.tipo, -1)">−</button>
+                    <span>{{ item.quantidade }}</span>
+                    <button type="button" (click)="cart.alterarQuantidade(item.id, item.tipo, 1)">+</button>
+                    <button type="button" class="cw-cart-remove" (click)="cart.remover(item.id, item.tipo)" aria-label="Remover item">
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+          }
+        </div>
+
+        @if (cart.itens().length > 0) {
+          <div class="cw-cart-drawer-footer">
+            <div class="cw-cart-subtotal">
+              <span>Subtotal</span>
+              <strong>{{ formatarMoeda(cart.subtotal()) }}</strong>
+            </div>
+            <button type="button" class="cw-btn-buy-now" (click)="finalizarCompraDemo()">
+              Finalizar pedido
+            </button>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+
+  <!-- Toast -->
+  @if (toastMensagem()) {
+    <div class="cw-pdp-toast" role="status">{{ toastMensagem() }}</div>
+  }
+
+  <app-login-modal />
+</div>

@@ -1,0 +1,395 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.auth-ui-shell {
+  --auth-bg: #0b1220;
+  --auth-surface: #111b2e;
+  --auth-border: rgba(140, 218, 255, 0.18);
+  --auth-border-focus: #8cdaff;
+  --auth-fg: #f8fafc;
+  --auth-muted: #94a3b8;
+  --auth-accent: rgba(140, 218, 255, 0.1);
+  --auth-primary: #8cdaff;
+  --auth-primary-fg: #0b1220;
+
+  width: 100%;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr;
+  background: var(--auth-bg);
+  color: var(--auth-fg);
+  font-family: var(--cw-font-body, 'Archivo', system-ui, sans-serif);
+}
+
+.auth-ui-shell.auth-ui-modal {
+  min-height: 580px;
+  max-height: 92vh;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--auth-border);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+}
+
+/* Remove ícone nativo de revelar senha do Edge/IE */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
+
+.auth-ui-left {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3.5rem 1.5rem 2rem;
+  background: var(--auth-bg);
+}
+
+.auth-ui-back {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--auth-muted);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.auth-ui-back:hover {
+  color: var(--auth-fg);
+}
+
+.auth-ui-back svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.auth-ui-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 20;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  border: 1px solid var(--auth-border);
+  background: rgba(17, 27, 46, 0.8);
+  color: var(--auth-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.auth-ui-close:hover {
+  background: var(--auth-accent);
+  color: var(--auth-fg);
+}
+
+.auth-ui-close svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.auth-ui-form-box {
+  width: 100%;
+  max-width: 350px;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.auth-ui-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.auth-ui-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.auth-ui-brand {
+  font-family: var(--cw-font-brand, 'Heavy Heap', Impact, sans-serif);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  color: var(--auth-primary);
+  margin-bottom: 0.25rem;
+}
+
+.auth-ui-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--auth-fg);
+}
+
+.auth-ui-header p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--auth-muted);
+  text-wrap: balance;
+}
+
+.auth-ui-fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.auth-ui-field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.auth-ui-field label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--auth-fg);
+}
+
+.auth-ui-field input {
+  width: 100%;
+  height: 2.65rem;
+  box-sizing: border-box;
+  border-radius: 0.5rem;
+  border: 1px solid var(--auth-border);
+  background: var(--auth-surface);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  color: var(--auth-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-ui-field input::placeholder {
+  color: rgba(148, 163, 184, 0.65);
+}
+
+.auth-ui-field input:focus-visible {
+  outline: none;
+  border-color: var(--auth-border-focus);
+  background: #16233a;
+  box-shadow: 0 0 0 3px rgba(140, 218, 255, 0.16);
+}
+
+.auth-ui-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-ui-password-wrap input {
+  padding-inline-end: 2.75rem;
+}
+
+.auth-ui-eye-btn {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 2.5rem;
+  border: none;
+  background: transparent;
+  color: var(--auth-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.auth-ui-eye-btn:hover,
+.auth-ui-eye-btn:focus-visible {
+  color: var(--auth-fg);
+  outline: none;
+}
+
+.auth-ui-eye-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.auth-ui-error {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.5rem;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.auth-ui-submit {
+  margin-top: 0.35rem;
+  height: 2.65rem;
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(140, 218, 255, 0.35);
+  background: linear-gradient(135deg, #8cdaff 0%, #38bdf8 100%);
+  color: var(--auth-primary-fg);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+
+.auth-ui-submit:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.auth-ui-submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.auth-ui-submit:focus-visible {
+  outline: 2px solid var(--auth-primary);
+  outline-offset: 2px;
+}
+
+.auth-ui-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-ui-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  color: var(--auth-muted);
+}
+
+.auth-ui-link {
+  border: none;
+  background: transparent;
+  padding: 0.15rem 0.25rem;
+  color: var(--auth-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-underline-offset: 4px;
+}
+
+.auth-ui-link:hover {
+  text-decoration: underline;
+  color: var(--auth-primary);
+}
+
+/* Coluna direita: Painel visual + Typewriter */
+.auth-ui-right {
+  display: none;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #1d3557 0%, #0d1624 72%, #070d17 100%);
+  border-left: 1px solid var(--auth-border);
+}
+
+.auth-ui-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: background-image 0.5s ease-in-out;
+  transform: scale(1.02);
+}
+
+.auth-ui-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 18, 32, 0.22) 0%,
+    rgba(11, 18, 32, 0.38) 55%,
+    rgba(11, 18, 32, 0.92) 100%
+  );
+}
+
+.auth-ui-bottom-fade {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 120px;
+  background: linear-gradient(to top, var(--auth-bg), transparent);
+}
+
+.auth-ui-quote-wrap {
+  position: relative;
+  z-index: 10;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 2rem 2.25rem 2.5rem;
+}
+
+.auth-ui-quote {
+  margin: 0;
+  max-width: 28rem;
+  text-align: center;
+  color: var(--auth-fg);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.auth-ui-quote-text {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+.auth-ui-cursor {
+  display: inline-block;
+  margin-left: 1px;
+  color: var(--auth-primary);
+  animation: auth-ui-pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.auth-ui-quote-author {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-style: normal;
+  color: var(--auth-muted);
+}
+
+@keyframes auth-ui-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .auth-ui-shell {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .auth-ui-left {
+    padding: 3rem 2rem;
+  }
+
+  .auth-ui-right {
+    display: block;
+  }
+}

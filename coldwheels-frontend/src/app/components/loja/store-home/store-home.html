@@ -293,7 +293,7 @@
       } @else {
         <div class="cw-products-grid">
           @for (produto of ofertas1212(); track produto.tipo + '-' + produto.id) {
-            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5">
+            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5" style="cursor: pointer" (click)="abrirProduto(produto)">
               <div class="cw-product-img-wrap">
                 <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
               </div>
@@ -316,7 +316,7 @@
                   <span>{{ i18n.t().produtos.freteGratis }}</span>
                 </div>
 
-                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(produto)">
+                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="$event.stopPropagation(); adicionarAoCarrinho(produto)">
                   <mat-icon>add_shopping_cart</mat-icon>
                   <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
                 </button>
@@ -346,7 +346,7 @@
       } @else {
         <div class="cw-products-grid">
           @for (produto of carrinhosFiltrados(); track produto.id) {
-            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5">
+            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5" style="cursor: pointer" (click)="abrirProduto(produto)">
               <div class="cw-product-img-wrap">
                 <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
               </div>
@@ -369,7 +369,7 @@
                   <span>{{ i18n.t().produtos.freteGratis }}</span>
                 </div>
 
-                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(produto)">
+                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="$event.stopPropagation(); adicionarAoCarrinho(produto)">
                   <mat-icon>add_shopping_cart</mat-icon>
                   <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
                 </button>
@@ -390,7 +390,7 @@
 
       <div class="cw-products-grid cw-pistas-grid">
         @for (pista of pistasFiltradas(); track pista.id) {
-          <article class="cw-product-card" appInteractiveCard [tiltMax]="4">
+          <article class="cw-product-card" appInteractiveCard [tiltMax]="4" style="cursor: pointer" (click)="abrirProduto(pista)">
             <div class="cw-product-img-wrap">
               <img [src]="pista.imagemUrl" [alt]="pista.nome" loading="lazy" />
             </div>
@@ -413,7 +413,7 @@
                 <span>{{ i18n.t().produtos.freteGratis }}</span>
               </div>
 
-              <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(pista)">
+              <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="$event.stopPropagation(); adicionarAoCarrinho(pista)">
                 <mat-icon>add_shopping_cart</mat-icon>
                 <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
               </button>

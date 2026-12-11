@@ -2,213 +2,25 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(6px);
+  background: rgba(6, 12, 22, 0.72);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
   animation: fadeIn 0.2s ease;
 }
 
-.cw-modal-card {
-  position: relative;
+.cw-modal-container {
   width: 100%;
-  max-width: 420px;
-  background: #ffffff;
-  color: #0f172a;
-  border-radius: 24px;
-  padding: 32px 28px 28px;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
-  border: 1px solid #e2e8f0;
-}
-
-.cw-modal-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: none;
-  background: #f1f5f9;
-  color: #475569;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.cw-modal-close:hover {
-  background: #e2e8f0;
-  color: #0f172a;
-}
-
-.cw-modal-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #e0f2fe;
-  color: #0369a1;
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 5px 10px;
-  border-radius: 999px;
-  margin-bottom: 12px;
-}
-
-.cw-modal-badge mat-icon {
-  font-size: 16px;
-  width: 16px;
-  height: 16px;
-}
-
-.cw-modal-header h2 {
-  margin: 0 0 6px;
-  font-size: 1.45rem;
-  font-weight: 800;
-  color: #0d1624;
-}
-
-.cw-modal-header p {
-  margin: 0 0 18px;
-  font-size: 0.9rem;
-  color: #475569;
-  line-height: 1.45;
-}
-
-.cw-modal-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  background: #f1f5f9;
-  padding: 4px;
-  border-radius: 14px;
-  margin-bottom: 18px;
-}
-
-.cw-modal-tabs button {
-  border: none;
-  background: transparent;
-  color: #475569;
-  font-weight: 700;
-  font-size: 0.88rem;
-  padding: 9px 12px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.cw-modal-tabs button.active {
-  background: #ffffff;
-  color: #0369a1;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-}
-
-.cw-btn-primary:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.cw-modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.cw-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.cw-field span {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #334155;
-}
-
-.cw-field input {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1.5px solid #cbd5e1;
-  font-size: 0.94rem;
-  font-family: var(--cw-font-body);
-  outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.cw-field input:focus {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-}
-
-.cw-error-msg {
-  background: #fef2f2;
-  color: #b91c1c;
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 9px 12px;
-  border-radius: 10px;
-}
-
-.cw-btn-primary {
-  margin-top: 4px;
-  border: none;
-  border-radius: 14px;
-  padding: 13px;
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-  color: #ffffff;
-  font-size: 0.95rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.cw-btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(2, 132, 199, 0.35);
-}
-
-.cw-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #94a3b8;
-  font-size: 0.78rem;
-}
-
-.cw-divider::before,
-.cw-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #e2e8f0;
-}
-
-.cw-btn-demo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1.5px solid #bae6fd;
-  background: #f0f9ff;
-  color: #0369a1;
-  border-radius: 14px;
-  padding: 11px;
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.cw-btn-demo:hover {
-  background: #e0f2fe;
+  max-width: 920px;
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
