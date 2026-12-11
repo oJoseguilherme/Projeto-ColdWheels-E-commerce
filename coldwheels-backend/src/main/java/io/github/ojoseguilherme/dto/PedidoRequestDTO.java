@@ -1,5 +1,7 @@
 package io.github.ojoseguilherme.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.Valid;
 import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
@@ -9,6 +11,6 @@ public record PedidoRequestDTO(
     String numeroPedido,
     Long idCliente,
     @NotBlank String status,
-    @NotEmpty List<ItemPedidoRequestDTO> itens
+    @NotEmpty List<@NotNull @Valid ItemPedidoRequestDTO> itens
 ) {
 }

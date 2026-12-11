@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 
+import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
 import {
   CartaoSalvoSimulado,
@@ -27,6 +28,7 @@ type AbaConta =
 @Component({
   selector: 'app-store-account',
   standalone: true,
+  providers: [EnderecosLojaService],
   imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent],
   template: `
     <div class="cw-page">
@@ -89,7 +91,7 @@ type AbaConta =
                   </a>
                   <a routerLink="/minha-conta/enderecos" class="cw-kpi-card">
                     <mat-icon>location_on</mat-icon>
-                    <strong>{{ consumer.enderecos().length }}</strong>
+                    <strong>{{ enderecos.itens().length }}</strong>
                     <span>Endereços salvos</span>
                   </a>
                   <a routerLink="/minha-conta/notificacoes" class="cw-kpi-card">
@@ -164,7 +166,7 @@ type AbaConta =
                 }
 
                 <div class="cw-list-stack">
-                  @for (end of consumer.enderecos(); track end.id) {
+                  @for (end of enderecos.itens(); track end.id) {
                     <article class="cw-item-box">
                       <div>
                         <strong>{{ end.apelido }} @if (end.padrao) { <span class="cw-tag">Padrão</span> }</strong>
@@ -172,7 +174,7 @@ type AbaConta =
                       </div>
                       <div class="cw-row-btns">
                         @if (!end.padrao) {
-                          <button type="button" class="cw-link" (click)="consumer.definirEnderecoPadrao(end.id)">Tornar padrão</button>
+                          <button type="button" class="cw-link" (click)="definirPadrao(end.id)">Tornar padrão</button>
                         }
                         <button type="button" class="cw-link" (click)="editarEndereco(end)">Editar</button>
                         <button type="button" class="cw-link danger" (click)="excluirEndereco(end)">Excluir</button>
@@ -399,6 +401,7 @@ type AbaConta =
 export class StoreAccountComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  readonly enderecos = inject(EnderecosLojaService);
   private readonly auth = inject(AuthService);
   readonly consumer = inject(StoreConsumerService);
   private readonly ui = inject(StoreUiService);
@@ -428,6 +431,7 @@ export class StoreAccountComponent implements OnInit {
   prefCom = { ...this.consumer.preferenciasComunicacao() };
 
   ngOnInit(): void {
+    void this.enderecos.carregar().catch(() => this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'));
     this.consumer.carregarCatalogo().subscribe();
     const u = this.auth.usuarioAtual();
     this.nomePerfil = u?.nome || 'Cliente ColdWheels';
@@ -467,10 +471,17 @@ export class StoreAccountComponent implements OnInit {
     this.editandoEndereco.set(true);
   }
 
-  salvarEndereco(): void {
-    this.consumer.salvarEndereco(this.endForm, this.endEditId() ?? undefined);
-    this.editandoEndereco.set(false);
-    this.ui.mostrarToast('Endereço salvo!', 'sucesso');
+  async salvarEndereco(): Promise<void> {
+    try {
+      await this.enderecos.salvar(this.endForm, this.endEditId() ?? undefined);
+      this.editandoEndereco.set(false);
+      this.ui.mostrarToast('Endereço salvo!', 'sucesso');
+    } catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); }
+  }
+
+  async definirPadrao(id: string): Promise<void> {
+    try { await this.enderecos.definirPadrao(id); }
+    catch { this.ui.mostrarToast('Falha ao alterar o endereço padrão.', 'erro'); }
   }
 
   async excluirEndereco(end: EnderecoCliente): Promise<void> {
@@ -481,7 +492,8 @@ export class StoreAccountComponent implements OnInit {
       perigoso: true
     });
     if (ok) {
-      this.consumer.removerEndereco(end.id);
+      try { await this.enderecos.remover(end.id); }
+      catch { this.ui.mostrarToast('Falha ao excluir endereço.', 'erro'); return; }
       this.ui.mostrarToast('Endereço removido.', 'info');
     }
   }

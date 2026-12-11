@@ -26,12 +26,16 @@ export interface Pedido {
 }
 
 export interface CriarPedidoClientePayload {
-  status: 'PENDENTE' | 'PAGO';
+  tentativa: string;
+  enderecoId: string;
+  pagamento: string;
+  modalidade: string;
+  cupom?: string;
+  totalEsperado: number;
   itens: {
     tipoProduto: 'CARRINHO' | 'PISTA';
     idProduto: number;
     quantidade: number;
-    precoUnitario: number;
   }[];
 }
 

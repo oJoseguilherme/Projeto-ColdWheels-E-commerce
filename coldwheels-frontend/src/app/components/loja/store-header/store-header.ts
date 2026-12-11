@@ -312,5 +312,6 @@ export class StoreHeaderComponent implements AfterViewInit {
 
   onSairClick(): void {
     this.auth.logout();
+    void this.router.navigateByUrl('/');
   }
 }

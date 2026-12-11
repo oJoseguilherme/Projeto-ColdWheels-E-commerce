@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, of } from 'rxjs';
 
+import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
 import { CartService } from '../../../services/cart.service';
 import { Pedido, PedidoService } from '../../../services/pedido.service';
@@ -18,11 +19,11 @@ import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
 
 type EtapaCheckout = 1 | 2 | 3 | 4;
-type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
 
 @Component({
   selector: 'app-store-checkout',
   standalone: true,
+  providers: [EnderecosLojaService],
   imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent],
   template: `
     <div class="cw-page">
@@ -30,7 +31,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
 
       <main class="cw-container">
         <!-- Stepper visual -->
-        @if (!processando() && !resultado()) {
+        @if (!processando() && !pedidoCriado()) {
           <ol class="cw-stepper" aria-label="Etapas do checkout">
             <li [class.active]="etapa() === 1" [class.done]="etapa() > 1" (click)="irEtapa(1)">
               <span>1</span> Identificação
@@ -50,65 +51,17 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
         @if (processando()) {
           <section class="cw-result-card">
             <div class="cw-spinner"></div>
-            <h1>Processando seu pagamento...</h1>
-            <p>Estamos validando os dados com a instituição financeira de forma segura. Aguarde um instante.</p>
+            <h1>Registrando seu pedido...</h1>
+            <p>Conferindo preços e disponibilidade dos produtos.</p>
           </section>
-        } @else if (resultado(); as res) {
-          <!-- Telas de Resultado de Pagamento -->
-          <section class="cw-result-card" [class]="'res-' + res">
-            <div class="cw-res-icon">
-              <mat-icon>
-                @switch (res) {
-                  @case ('confirmado') { check_circle }
-                  @case ('pendente') { schedule }
-                  @case ('recusado') { cancel }
-                  @case ('expirado') { timer_off }
-                }
-              </mat-icon>
-            </div>
-
-            @switch (res) {
-              @case ('confirmado') {
-                <h1>Pedido confirmado com sucesso!</h1>
-                <p>Obrigado por comprar na ColdWheels! Seu pedido <strong>{{ pedidoCriado()?.numeroPedido }}</strong> já foi registrado no sistema e está pronto para envio.</p>
-              }
-              @case ('pendente') {
-                <h1>Pagamento pendente</h1>
-                <p>Seu pedido <strong>{{ pedidoCriado()?.numeroPedido }}</strong> foi reservado! Conclua o pagamento via {{ formaPagamento() === 'PIX' ? 'Pix' : 'Boleto' }} para liberar o envio.</p>
-                @if (formaPagamento() === 'PIX') {
-                  <div class="cw-pix-box">
-                    <strong>Código Pix Copia e Cola</strong>
-                    <code>00020126580014BR.GOV.BCB.PIX0136coldwheels-pagamentos-oficial5204000053039865802BR</code>
-                    <button type="button" class="cw-btn-sec" (click)="copiarCodigo('Pix')">Copiar código Pix</button>
-                  </div>
-                } @else {
-                  <div class="cw-pix-box">
-                    <strong>Linha digitável do Boleto</strong>
-                    <code>34191.79001 01043.510047 91020.150008 4 98760000014990</code>
-                    <button type="button" class="cw-btn-sec" (click)="copiarCodigo('Boleto')">Copiar código de barras</button>
-                  </div>
-                }
-              }
-              @case ('recusado') {
-                <h1>Pagamento recusado</h1>
-                <p>Não foi possível aprovar o pagamento pela operadora. Você pode tentar novamente com outro método ou outro cartão.</p>
-              }
-              @case ('expirado') {
-                <h1>Tempo de pagamento expirado</h1>
-                <p>O prazo do código Pix/Boleto expirou antes da confirmação. Gere uma nova cobrança para concluir seu pedido.</p>
-              }
-            }
-
+        } @else if (pedidoCriado(); as ped) {
+          <section class="cw-result-card res-pendente">
+            <div class="cw-res-icon"><mat-icon>schedule</mat-icon></div>
+            <h1>Pedido reservado</h1>
+            <p>Pedido <strong>{{ ped.numeroPedido }}</strong> registrado por {{ formatar(ped.quantiaTotal) }}. O pagamento aguarda confirmação.</p>
             <div class="cw-res-actions">
-              @if (res === 'recusado' || res === 'expirado' || res === 'pendente') {
-                <button type="button" class="cw-btn-pri" (click)="novaTentativaPagamento()">
-                  Tentar pagamento novamente
-                </button>
-              }
-              @if (pedidoCriado(); as ped) {
-                <a [routerLink]="['/rastrear', ped.id]" class="cw-btn-pri">Acompanhar entrega ao vivo</a>
-                <a routerLink="/meus-pedidos" class="cw-btn-sec">Ver meus pedidos</a>
-              }
+              <a [routerLink]="['/rastrear', ped.id]" class="cw-btn-pri">Acompanhar entrega</a>
+              <a routerLink="/meus-pedidos" class="cw-btn-sec">Ver meus pedidos</a>
               <a routerLink="/" class="cw-btn-sec">Voltar para a loja</a>
             </div>
           </section>
@@ -128,19 +81,11 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                 <div class="cw-form-grid">
                   <label>
                     <span>Nome completo</span>
-                    <input type="text" [(ngModel)]="nomeComprador" placeholder="Seu nome completo" required />
+                    <input type="text" [value]="nomeComprador" readonly />
                   </label>
                   <label>
                     <span>E-mail</span>
-                    <input type="email" [(ngModel)]="emailComprador" placeholder="voce@exemplo.com" required />
-                  </label>
-                  <label>
-                    <span>CPF</span>
-                    <input type="text" [(ngModel)]="cpfComprador" placeholder="000.000.000-00" />
-                  </label>
-                  <label>
-                    <span>Telefone / WhatsApp</span>
-                    <input type="tel" [(ngModel)]="telefoneComprador" placeholder="(63) 99999-9999" />
+                    <input type="email" [value]="emailComprador" readonly />
                   </label>
                 </div>
                 <div class="cw-step-footer">
@@ -183,7 +128,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                   </form>
                 } @else {
                   <div class="cw-addr-list">
-                    @for (end of consumer.enderecos(); track end.id) {
+                    @for (end of enderecos.itens(); track end.id) {
                       <div class="cw-addr-card" [class.active]="enderecoSelecionadoId() === end.id" (click)="selecionarEndereco(end)">
                         <input type="radio" name="addr" [checked]="enderecoSelecionadoId() === end.id" />
                         <div class="cw-addr-body">
@@ -213,7 +158,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" (click)="etapa.set(1)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" (click)="etapa.set(3)">Continuar para pagamento</button>
+                  <button type="button" class="cw-btn-pri" [disabled]="!entregaSelecionada()" (click)="etapa.set(3)">Continuar para pagamento</button>
                 </div>
               }
 
@@ -222,7 +167,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                 <h2>3. Forma de pagamento</h2>
                 <div class="cw-pay-tabs">
                   <button type="button" [class.active]="formaPagamento() === 'PIX'" (click)="formaPagamento.set('PIX')">
-                    <mat-icon>pix</mat-icon> Pix (Aprovação imediata)
+                    <mat-icon>pix</mat-icon> Pix
                   </button>
                   <button type="button" [class.active]="formaPagamento() === 'CARTAO'" (click)="formaPagamento.set('CARTAO')">
                     <mat-icon>credit_card</mat-icon> Cartão de crédito
@@ -232,47 +177,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                   </button>
                 </div>
 
-                @if (formaPagamento() === 'PIX') {
-                  <div class="cw-pay-detail">
-                    <h3>Pagamento instantâneo via Pix</h3>
-                    <p>Ao confirmar o pedido, exibiremos o QR Code e o código Copia e Cola válido por 30 minutos. Liberação imediata para envio!</p>
-                  </div>
-                } @else if (formaPagamento() === 'CARTAO') {
-                  <div class="cw-pay-detail">
-                    <h3>Cartão de crédito (Simulação segura — dados não armazenados)</h3>
-                    <div class="cw-form-grid">
-                      <label><span>Nome impresso no cartão</span><input type="text" [(ngModel)]="cartaoTitular" placeholder="COMO NO CARTÃO" autocomplete="off" /></label>
-                      <label><span>Número do cartão (fictício)</span><input type="text" [(ngModel)]="cartaoNumero" placeholder="0000 0000 0000 0000" maxlength="19" autocomplete="off" /></label>
-                      <label><span>Validade</span><input type="text" [(ngModel)]="cartaoValidade" placeholder="MM/AA" maxlength="5" autocomplete="off" /></label>
-                      <label><span>CVV</span><input type="password" [(ngModel)]="cartaoCvv" placeholder="•••" maxlength="4" autocomplete="off" /></label>
-                      <label>
-                        <span>Parcelamento</span>
-                        <select [(ngModel)]="parcelas">
-                          @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-                            <option [ngValue]="n">{{ n }}x de {{ formatar(total() / n) }} sem juros</option>
-                          }
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                } @else {
-                  <div class="cw-pay-detail">
-                    <h3>Boleto bancário</h3>
-                    <p>O boleto tem vencimento em 2 dias úteis e compensação bancária em até 1 dia útil após o pagamento.</p>
-                  </div>
-                }
-
-                <div class="cw-sim-box">
-                  <label>
-                    <span>Cenário de simulação do pagamento (para demonstração):</span>
-                    <select [ngModel]="cenarioSimulado()" (ngModelChange)="cenarioSimulado.set($event)">
-                      <option value="confirmado">Pagamento aprovado (padrão)</option>
-                      <option value="pendente">Pagamento pendente</option>
-                      <option value="recusado">Pagamento recusado</option>
-                      <option value="expirado">Pagamento expirado</option>
-                    </select>
-                  </label>
-                </div>
+                <p>O pedido ficará reservado até a confirmação do pagamento.</p>
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" (click)="etapa.set(2)">Voltar</button>
@@ -297,14 +202,14 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                   <div class="cw-rev-box">
                     <h4>Pagamento</h4>
                     <p>
-                      {{ formaPagamento() === 'PIX' ? 'Pix à vista' : formaPagamento() === 'BOLETO' ? 'Boleto bancário' : 'Cartão de crédito em ' + parcelas + 'x sem juros' }}
+                      {{ formaPagamento() === 'PIX' ? 'Pix à vista' : formaPagamento() === 'BOLETO' ? 'Boleto bancário' : 'Cartão de crédito' }}
                     </p>
                   </div>
                 </div>
 
                 <div class="cw-step-footer">
-                  <button type="button" class="cw-btn-sec" (click)="etapa.set(3)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Confirmar e pagar {{ formatar(total()) }}</button>
+                  <button type="button" class="cw-btn-sec" [disabled]="!entregaSelecionada()" (click)="etapa.set(3)">Voltar</button>
+                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Confirmar pedido de {{ formatar(total()) }}</button>
                 </div>
               }
             </section>
@@ -449,6 +354,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
   `]
 })
 export class StoreCheckoutComponent implements OnInit {
+  readonly enderecos = inject(EnderecosLojaService);
   private readonly auth = inject(AuthService);
   readonly cart = inject(CartService);
   private readonly pedidoService = inject(PedidoService);
@@ -459,13 +365,10 @@ export class StoreCheckoutComponent implements OnInit {
 
   readonly etapa = signal<EtapaCheckout>(1);
   readonly processando = signal(false);
-  readonly resultado = signal<ResultadoPagamento | null>(null);
   readonly pedidoCriado = signal<Pedido | null>(null);
 
   nomeComprador = '';
   emailComprador = '';
-  cpfComprador = '';
-  telefoneComprador = '';
 
   readonly enderecoSelecionadoId = signal('');
   readonly formEnderecoAberto = signal(false);
@@ -476,20 +379,15 @@ export class StoreCheckoutComponent implements OnInit {
   readonly entregaSelecionada = signal<OpcaoFrete | null>(null);
 
   readonly formaPagamento = signal<'PIX' | 'CARTAO' | 'BOLETO'>('PIX');
-  readonly cenarioSimulado = signal<ResultadoPagamento>('confirmado');
-  cartaoTitular = '';
-  cartaoNumero = '';
-  cartaoValidade = '';
-  cartaoCvv = '';
-  parcelas = 1;
+
 
   readonly enderecoAtual = computed(() =>
-    this.consumer.enderecos().find((e) => e.id === this.enderecoSelecionadoId()) ?? this.consumer.enderecos()[0]
+    this.enderecos.itens().find((e) => e.id === this.enderecoSelecionadoId()) ?? this.enderecos.itens()[0]
   );
 
   readonly desconto = computed(() => {
     const c = this.consumer.cupomAtivo();
-    return c?.percentual ? Number(((this.cart.subtotal() * c.percentual) / 100).toFixed(2)) : 0;
+    return c?.percentual ? Math.round(Math.round(this.cart.subtotal() * 100) * c.percentual / 100) / 100 : 0;
   });
 
   readonly valorFrete = computed(() => {
@@ -501,13 +399,15 @@ export class StoreCheckoutComponent implements OnInit {
     Math.max(0, this.cart.subtotal() - this.desconto() + this.valorFrete())
   );
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
+    try { await this.enderecos.carregar(); }
+    catch { this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'); }
     const user = this.auth.usuarioAtual();
     if (user) {
       this.nomeComprador = user.nome || '';
       this.emailComprador = user.email || '';
     }
-    const padrao = this.consumer.enderecos().find((e) => e.padrao) ?? this.consumer.enderecos()[0];
+    const padrao = this.enderecos.itens().find((e) => e.padrao) ?? this.enderecos.itens()[0];
     if (padrao) {
       this.selecionarEndereco(padrao);
     }
@@ -558,14 +458,22 @@ export class StoreCheckoutComponent implements OnInit {
     });
   }
 
-  salvarEnderecoForm(): void {
-    const salvo = this.consumer.salvarEndereco(this.endForm, this.enderecoEditandoId() ?? undefined);
+  async salvarEnderecoForm(): Promise<void> {
+    let salvo: EnderecoCliente;
+    try { salvo = await this.enderecos.salvar(this.endForm, this.enderecoEditandoId() ?? undefined); }
+    catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); return; }
     this.selecionarEndereco(salvo);
     this.formEnderecoAberto.set(false);
     this.ui.mostrarToast('Endereço salvo com sucesso!', 'sucesso');
   }
 
+  // getRandomValues também funciona no acesso HTTP da rede local.
+  private readonly tentativa = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join('')
+    .replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
+
   confirmarPedido(): void {
+    if (this.processando() || !this.entregaSelecionada()) return;
     if (!this.auth.autenticado()) {
       this.auth.exigirLogin('Faça login para finalizar seu pedido na ColdWheels.');
       return;
@@ -578,29 +486,20 @@ export class StoreCheckoutComponent implements OnInit {
       return;
     }
 
-    // Limpa campos sensíveis imediatamente da memória (nunca persiste cartão/CVV)
-    this.cartaoNumero = '';
-    this.cartaoCvv = '';
-
-    const cenario = this.cenarioSimulado();
-    if (cenario === 'recusado' || cenario === 'expirado') {
-      this.processando.set(true);
-      setTimeout(() => {
-        this.processando.set(false);
-        this.resultado.set(cenario);
-      }, 700);
-      return;
-    }
 
     this.processando.set(true);
     this.pedidoService
       .criarMeuPedido({
-        status: cenario === 'confirmado' ? 'PAGO' : 'PENDENTE',
+        tentativa: this.tentativa,
+        enderecoId: end.id,
+        pagamento: this.formaPagamento(),
+        modalidade: this.entregaSelecionada()!.id,
+        cupom: this.consumer.cupomAtivo()?.codigo,
+        totalEsperado: Number(this.total().toFixed(2)),
         itens: this.cart.itens().map((i) => ({
           tipoProduto: i.tipo,
           idProduto: i.id,
-          quantidade: i.quantidade,
-          precoUnitario: i.preco
+          quantidade: i.quantidade
         }))
       })
       .subscribe({
@@ -609,7 +508,6 @@ export class StoreCheckoutComponent implements OnInit {
           this.cart.limpar();
           this.consumer.removerCupom();
           this.processando.set(false);
-          this.resultado.set(cenario);
           this.ui.mostrarToast(`Pedido ${pedidoReal.numeroPedido} registrado no sistema!`, 'sucesso');
         },
         error: (err) => {
@@ -620,15 +518,6 @@ export class StoreCheckoutComponent implements OnInit {
           );
         }
       });
-  }
-
-  novaTentativaPagamento(): void {
-    this.resultado.set(null);
-    this.etapa.set(3);
-  }
-
-  copiarCodigo(tipo: string): void {
-    this.ui.mostrarToast(`Código ${tipo} copiado para a área de transferência!`, 'sucesso');
   }
 
   formatar(v: number): string {

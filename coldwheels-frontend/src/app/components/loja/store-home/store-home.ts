@@ -84,7 +84,7 @@ interface HeroSlide {
     ScrollRevealDirective
   ],
   templateUrl: './store-home.html',
-  styleUrl: './store-home.css'
+  styleUrls: ['./store-home.css', './store-home-promocoes.css', './store-home-produtos.css']
 })
 export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly ngZone = inject(NgZone);

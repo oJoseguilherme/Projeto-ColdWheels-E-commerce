@@ -6,6 +6,7 @@ import { AuthService, inicioDaSessao, Sessao } from './auth.service';
 export function destinoPermitido(acesso: string | undefined, sessao: Sessao): true | string {
   const inicio = inicioDaSessao(sessao);
   switch (acesso) {
+    case 'conta': return sessao.roles.some(r => r === 'CLIENTE' || r === 'ADMIN') || inicio;
     case 'entrada': return inicio === '/entrar' || inicio;
     case 'cadastro': return inicio === '/completar-cadastro' || inicio;
     case 'catalogo': return inicio === '/catalogo' || inicio === '/admin' || inicio;

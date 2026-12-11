@@ -46,7 +46,9 @@ public class DashboardServiceImpl implements DashboardService {
         BigDecimal vendasTotais = BigDecimal.ZERO;
         for (Pedido p : pedidos) {
             if ("PAGO".equalsIgnoreCase(p.getStatus()) || "ENVIADO".equalsIgnoreCase(p.getStatus()) || "ENTREGUE".equalsIgnoreCase(p.getStatus())) {
-                if (p.getItens() != null) {
+                if (p.getValores() != null) {
+                    vendasTotais = vendasTotais.add(p.getValores().total());
+                } else if (p.getItens() != null) {
                     for (ItemPedido item : p.getItens()) {
                         BigDecimal sub = item.getPrecoUnitario().multiply(BigDecimal.valueOf(item.getQuantidade()));
                         vendasTotais = vendasTotais.add(sub);
@@ -130,7 +132,7 @@ public class DashboardServiceImpl implements DashboardService {
                 nomeCliente,
                 dataIso,
                 totalItens,
-                valorTotal.doubleValue(),
+                (p.getValores() == null ? valorTotal : p.getValores().total()).doubleValue(),
                 p.getStatus()
             );
         }).toList();

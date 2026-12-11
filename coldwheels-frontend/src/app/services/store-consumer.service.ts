@@ -202,7 +202,6 @@ const CUPONS_DISPONIVEIS: CupomDesconto[] = [
 
 const KEY_FAVS = 'cw_consumer_favoritos';
 const KEY_RECENTES = 'cw_consumer_recentes';
-const KEY_ENDERECOS = 'cw_consumer_enderecos';
 const KEY_CARTOES = 'cw_consumer_cartoes';
 const KEY_PEDIDOS = 'cw_consumer_pedidos';
 const KEY_POSVENDA = 'cw_consumer_posvenda';
@@ -239,7 +238,10 @@ export class StoreConsumerService {
   readonly cepFrete = signal<string>('');
   readonly freteSelecionado = signal<OpcaoFrete | null>(null);
 
-  readonly enderecos = signal<EnderecoCliente[]>(this.ler(KEY_ENDERECOS, this.enderecosIniciais()));
+  constructor() {
+    // A lista antiga não contém o identificador da conta que a criou.
+    if (typeof localStorage !== 'undefined') localStorage.removeItem('cw_consumer_enderecos');
+  }
   readonly cartoes = signal<CartaoSalvoSimulado[]>(this.ler(KEY_CARTOES, this.cartoesIniciais()));
   readonly pedidos = signal<PedidoCliente[]>(this.ler(KEY_PEDIDOS, this.pedidosIniciais()));
   readonly solicitacoes = signal<SolicitacaoPosVenda[]>(this.ler(KEY_POSVENDA, this.solicitacoesIniciais()));
@@ -443,43 +445,6 @@ export class StoreConsumerService {
         descricao: 'Sai direto do centro de distribuição ColdWheels'
       }
     ];
-  }
-
-  // Endereços
-  salvarEndereco(endereco: Omit<EnderecoCliente, 'id'>, idEdicao?: string): EnderecoCliente {
-    let lista = [...this.enderecos()];
-    if (endereco.padrao) {
-      lista = lista.map((e) => ({ ...e, padrao: false }));
-    }
-    let salvo: EnderecoCliente;
-    if (idEdicao) {
-      salvo = { ...endereco, id: idEdicao };
-      lista = lista.map((e) => (e.id === idEdicao ? salvo : e));
-    } else {
-      salvo = { ...endereco, id: `end-${Date.now()}` };
-      lista = [salvo, ...lista];
-    }
-    if (!lista.some((e) => e.padrao) && lista.length > 0) {
-      lista[0] = { ...lista[0], padrao: true };
-    }
-    this.enderecos.set(lista);
-    this.salvar(KEY_ENDERECOS, lista);
-    return salvo;
-  }
-
-  definirEnderecoPadrao(id: string): void {
-    const lista = this.enderecos().map((e) => ({ ...e, padrao: e.id === id }));
-    this.enderecos.set(lista);
-    this.salvar(KEY_ENDERECOS, lista);
-  }
-
-  removerEndereco(id: string): void {
-    let lista = this.enderecos().filter((e) => e.id !== id);
-    if (!lista.some((e) => e.padrao) && lista.length > 0) {
-      lista[0] = { ...lista[0], padrao: true };
-    }
-    this.enderecos.set(lista);
-    this.salvar(KEY_ENDERECOS, lista);
   }
 
   // Cartões mascarados (nunca persiste número completo nem CVV)

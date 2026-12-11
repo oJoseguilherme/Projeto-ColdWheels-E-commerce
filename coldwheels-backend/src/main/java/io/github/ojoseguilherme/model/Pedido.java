@@ -1,8 +1,13 @@
 package io.github.ojoseguilherme.model;
 
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import io.github.ojoseguilherme.dto.DadosEnderecoLoja;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -14,7 +19,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "pedido")
+@Table(name = "pedido", uniqueConstraints = @UniqueConstraint(name = "uk_pedido_tentativa", columnNames = {"keycloak_subject", "tentativa_checkout"}))
 public class Pedido extends DefaultEntity {
 
     @Column(name = "numero_pedido", length = 30, nullable = false, unique = true)
@@ -41,6 +46,34 @@ public class Pedido extends DefaultEntity {
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<ItemPedido> itens = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "endereco_entrega")
+    private DadosEnderecoLoja enderecoEntrega;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private ValoresCheckout valores;
+
+    @Column(name = "estoque_reservado")
+    private Boolean estoqueReservado;
+
+    public DadosEnderecoLoja getEnderecoEntrega() { return enderecoEntrega; }
+    public ValoresCheckout getValores() { return valores; }
+    public void definirEntrega(DadosEnderecoLoja endereco, ValoresCheckout valores) {
+        this.enderecoEntrega = endereco;
+        this.valores = valores;
+    }
+    public boolean temReserva() { return Boolean.TRUE.equals(estoqueReservado); }
+    public void setEstoqueReservado(boolean reservado) { this.estoqueReservado = reservado; }
+
+    @Column(name = "tentativa_checkout")
+    private UUID tentativaCheckout;
+    private String pagamento;
+    public void identificarCheckout(UUID tentativa, String pagamento) {
+        this.tentativaCheckout = tentativa;
+        this.pagamento = pagamento;
+    }
+    public String getPagamento() { return pagamento; }
 
     public String getNumeroPedido() {
         return numeroPedido;
