@@ -8,9 +8,9 @@ export function destinoPermitido(acesso: string | undefined, sessao: Sessao): tr
   switch (acesso) {
     case 'entrada': return inicio === '/entrar' || inicio;
     case 'cadastro': return inicio === '/completar-cadastro' || inicio;
-    case 'catalogo': return inicio === '/catalogo' || inicio === '/' || inicio;
+    case 'catalogo': return inicio === '/catalogo' || inicio === '/admin' || inicio;
     case 'negado': return sessao.autenticado || '/entrar';
-    default: return inicio === '/' || inicio;
+    default: return inicio === '/admin' || inicio;
   }
 }
 

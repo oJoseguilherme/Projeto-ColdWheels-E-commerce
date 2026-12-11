@@ -1,0 +1,312 @@
+.cw-hm-hero {
+  position: relative;
+  width: 100%;
+  height: calc(100svh - 110px);
+  min-height: 580px;
+  max-height: 820px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #033878;
+  user-select: none;
+  font-family: var(--cw-font-body);
+}
+
+.cw-hm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Camada 0: Dot grid no topo com fade vertical */
+.cw-hm-dots {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 52%;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0 1.15px, transparent 1.75px);
+  background-size: 42px 38px;
+  background-position: center 14px;
+  -webkit-mask-image: linear-gradient(180deg, #000 25%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 25%, transparent 100%);
+}
+
+/* Camada 1: Palavra gigante branca atrás do produto */
+.cw-hm-word {
+  position: absolute;
+  top: var(--word-top, 95px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 1340px);
+  margin: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 1;
+}
+
+.cw-hm-word-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--cw-font-heading);
+}
+
+/* Camada 2: Canvas dos produtos 3D */
+.cw-hm-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  display: block;
+}
+
+/* Camada 3: Superfície de arraste horizontal */
+.cw-hm-drag {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.cw-hm-drag.is-dragging {
+  cursor: grabbing;
+}
+
+/* Camada 5: Setas amarelas estilo HalvenMotos */
+.cw-hm-arrow {
+  position: absolute;
+  top: var(--arrow-y, 380px);
+  z-index: 5;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: #ffe100;
+  color: #16140a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 6px 18px rgba(10, 14, 24, 0.22);
+}
+
+.cw-hm-arrow::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.cw-hm-arrow svg {
+  width: 42%;
+  height: 42%;
+  display: block;
+}
+
+.cw-hm-arrow:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.cw-hm-arrow-prev {
+  left: calc(50% - var(--arrow-offset, 460px));
+}
+
+.cw-hm-arrow-next {
+  left: calc(50% + var(--arrow-offset, 460px));
+}
+
+/* Camada 4: Painel translúcido de especificações na base */
+.cw-hm-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(calc(100% - 48px), 1240px);
+  z-index: 4;
+  background: rgba(246, 246, 246, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 18px;
+  padding: 16px 28px 16px 30px;
+  color: #1d222b;
+  box-shadow: 0 14px 36px rgba(13, 22, 36, 0.16);
+}
+
+.cw-hm-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cw-hm-panel-titles {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cw-hm-panel-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #1d222b;
+}
+
+.cw-hm-panel-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #4b4f57;
+}
+
+.cw-hm-panel-cta {
+  border: none;
+  background: #ffffff;
+  color: #1d222b;
+  font-family: var(--cw-font-body);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(20, 20, 30, 0.08);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.cw-hm-panel-cta:hover {
+  background: #0284c7;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.25);
+}
+
+.cw-hm-specs {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.cw-hm-spec-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 10px 2px 22px;
+}
+
+.cw-hm-spec-item:first-child {
+  padding-left: 2px;
+}
+
+.cw-hm-spec-item:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: rgba(29, 34, 43, 0.11);
+}
+
+.cw-hm-spec-icon {
+  display: inline-flex;
+  width: 18px;
+  color: #1d222b;
+}
+
+.cw-hm-spec-icon svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.cw-hm-spec-text {
+  margin: 0;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.cw-hm-spec-text dt {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #4b4f57;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cw-hm-spec-text dd {
+  margin: 5px 0 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1d222b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1024px) {
+  .cw-hm-specs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+
+  .cw-hm-spec-item:nth-child(3n + 1) {
+    padding-left: 2px;
+  }
+
+  .cw-hm-spec-item:nth-child(3n + 1)::before {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .cw-hm-hero {
+    min-height: 620px;
+  }
+
+  .cw-hm-panel {
+    width: calc(100% - 20px);
+    bottom: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+
+  .cw-hm-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+
+  .cw-hm-spec-item {
+    padding-left: 12px;
+  }
+
+  .cw-hm-spec-item:nth-child(3n + 1) {
+    padding-left: 12px;
+  }
+
+  .cw-hm-spec-item:nth-child(3n + 1)::before {
+    display: block;
+  }
+
+  .cw-hm-spec-item:nth-child(2n + 1) {
+    padding-left: 2px;
+  }
+
+  .cw-hm-spec-item:nth-child(2n + 1)::before {
+    display: none;
+  }
+}

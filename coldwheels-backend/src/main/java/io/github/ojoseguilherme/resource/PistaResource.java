@@ -12,6 +12,7 @@ import io.github.ojoseguilherme.dto.PistaRequestDTO;
 import io.github.ojoseguilherme.exception.BusinessValidationException;
 import io.github.ojoseguilherme.service.ArquivoService;
 import io.github.ojoseguilherme.service.PistaService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -41,6 +42,7 @@ public class PistaResource {
     ArquivoService arquivoService;
 
     @GET
+    @PermitAll
     @Operation(summary = "Lista todas as pistas")
     public Response buscarTodos() {
         return Response.ok(service.findAll()).build();
@@ -48,6 +50,7 @@ public class PistaResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     @Operation(summary = "Busca uma pista pelo ID")
     public Response buscarPorId(@PathParam("id") Long id) {
         return Response.ok(service.findById(id)).build();

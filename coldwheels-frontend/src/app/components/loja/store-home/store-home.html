@@ -1,0 +1,506 @@
+<div class="cw-store-page">
+  <!-- Animação leve de carrinhos correndo nas extremidades da tela -->
+  <app-pista-lateral-animada />
+
+  <!-- Header estilo Mercado Livre adaptado para o tema claro ColdWheels -->
+  <app-store-header
+    [termoBusca]="termoBusca()"
+    (termoBuscaChange)="onBuscaChange($event)"
+    (navegarSecao)="rolarParaSecao($event)"
+    (abrirCarrinho)="abrirCarrinho()"
+  />
+
+  <!-- HERO CARROSSEL ROTATIVO (ESTILO MERCADO LIVRE + CAMPANHA 12/12) -->
+  <section
+    class="cw-hero-wrapper"
+    [ngClass]="slides[slideAtual()].temaClasse"
+    (mouseenter)="pausarAutoPlay(true)"
+    (mouseleave)="pausarAutoPlay(false)"
+  >
+    <div class="cw-hero-aurora" aria-hidden="true">
+      <span class="cw-aurora-orb cw-aurora-1"></span>
+      <span class="cw-aurora-orb cw-aurora-2"></span>
+    </div>
+    <div class="cw-hero-inner">
+      <button type="button" class="cw-hero-arrow cw-arrow-left" (click)="slideAnterior()" aria-label="Slide anterior">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+
+      <div class="cw-hero-grid">
+        <!-- Conteúdo centralizado do Hero 12.12 -->
+        <div class="cw-hero-copy">
+          <div class="cw-hero-campaign-pill">
+            <span class="cw-campaign-date">{{ slides[slideAtual()].badgeDia }}</span>
+            <span class="cw-campaign-name">{{ slides[slideAtual()].badgeNome }}</span>
+          </div>
+
+          <h1 class="cw-hero-headline">
+            <app-blur-reveal [text]="slides[slideAtual()].destaqueGrande" [delay]="0.08" [speedReveal]="1.5" [speedSegment]="0.5" />
+          </h1>
+
+          <div class="cw-hero-cta-row">
+            <button
+              type="button"
+              class="cw-hero-pix-pill"
+              (click)="rolarParaSecao(slides[slideAtual()].secaoAlvo)"
+            >
+              <mat-icon>bolt</mat-icon>
+              <span>{{ slides[slideAtual()].pillAcao }}</span>
+            </button>
+
+            <!-- Contador regressivo 12/12 -->
+            <div class="cw-countdown-box" title="Tempo restante para o 12.12 Frost Day">
+              <span class="cw-countdown-label">{{ i18n.t().hero.terminaEm }}</span>
+              <div class="cw-countdown-digits font-mono">
+                <span>{{ countdown().dias }}d</span>:<span>{{ countdown().horas }}h</span>:<span>{{ countdown().minutos }}m</span>:<span>{{ countdown().segundos }}s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="cw-hero-arrow cw-arrow-right" (click)="proximoSlide()" aria-label="Próximo slide">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+
+    <!-- Indicadores de slide -->
+    <div class="cw-hero-dots">
+      @for (slide of slides; track slide.id; let idx = $index) {
+        <button
+          type="button"
+          class="cw-dot"
+          [class.active]="idx === slideAtual()"
+          (click)="irParaSlide(idx)"
+          [attr.aria-label]="'Ir para banner ' + (idx + 1)"
+        ></button>
+      }
+    </div>
+
+    <!-- Transição suave do banner para o fundo claro da página -->
+    <div class="cw-hero-fade"></div>
+  </section>
+
+  <!-- CONTEÚDO PRINCIPAL CENTRALIZADO -->
+  <main class="cw-store-main">
+    <!-- CARDS GRANDES E BEM ARREDONDADOS (ESTILO AMAZON) LOGO ABAIXO DO BANNER -->
+    <section id="destaques" class="cw-amazon-cards-section">
+      <div class="cw-amazon-carousel-wrap">
+        <button
+          type="button"
+          class="cw-carousel-nav cw-carousel-prev"
+          (click)="$event.stopPropagation(); rolarCardsDestaque('left')"
+          aria-label="Rolar destaques para esquerda"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+
+        <div class="cw-amazon-cards-track" #amazonCardsTrack>
+          @for (card of cardsDestaqueLoop; track card.key) {
+            @switch (card.id) {
+              @case ('1212') {
+                <!-- Card 1: Especial 12.12 -->
+                <article #bigCardEl appFrostSpotlight class="cw-big-card card-1212" (click)="aoClicarCardDestaque('ofertas-1212')">
+                  <div class="cw-big-1212-number">12.12</div>
+                  <h3>{{ i18n.t().cards.c1212Title }}</h3>
+                  <div class="cw-big-pills">
+                    <span>{{ i18n.t().cards.cupomEspecial }}</span>
+                    <span>{{ i18n.t().cards.freteGratis }}</span>
+                  </div>
+                  @if (destaquesHero()[0]; as prod) {
+                    <div class="cw-big-visual">
+                      <img [src]="prod.imagemUrl" [alt]="prod.nome" draggable="false" />
+                    </div>
+                  }
+                </article>
+              }
+              @case ('bestsellers') {
+                <!-- Card 2: Mais Vendidos com imagem única padronizada -->
+                <article #bigCardEl appFrostSpotlight class="cw-big-card card-bestsellers" (click)="aoClicarCardDestaque('miniaturas')">
+                  <span class="cw-big-kicker">{{ i18n.t().cards.bestsellersKicker }}</span>
+                  <h3>{{ i18n.t().cards.bestsellersTitle }}</h3>
+                  <div class="cw-big-pills">
+                    <span>{{ i18n.t().cards.freteGratis }}</span>
+                  </div>
+                  @if (maisVendidoDestaque(); as prod) {
+                    <div class="cw-big-visual">
+                      <img [src]="prod.imagemUrl" [alt]="prod.nome" draggable="false" />
+                    </div>
+                  }
+                </article>
+              }
+              @case ('tracks') {
+                <!-- Card 3: Pistas & Loops -->
+                <article #bigCardEl appFrostSpotlight class="cw-big-card card-tracks" (click)="aoClicarCardDestaque('pistas')">
+                  <span class="cw-big-kicker">{{ i18n.t().cards.tracksKicker }}</span>
+                  <h3>{{ i18n.t().cards.tracksTitle }}</h3>
+                  <div class="cw-big-pills">
+                    <span>{{ i18n.t().cards.cupomEspecial }}</span>
+                    <span>{{ i18n.t().cards.freteMaisRapido }}</span>
+                  </div>
+                  @if (pistaDestaque(); as pista) {
+                    <div class="cw-big-visual">
+                      <img [src]="pista.imagemUrl" [alt]="pista.nome" draggable="false" />
+                    </div>
+                  }
+                </article>
+              }
+              @case ('classics') {
+                <!-- Card 4: Clássicos Die-Cast -->
+                <article #bigCardEl appFrostSpotlight class="cw-big-card card-classics" (click)="aoClicarCardDestaque('miniaturas')">
+                  <span class="cw-big-kicker">{{ i18n.t().cards.classicsKicker }}</span>
+                  <h3>{{ i18n.t().cards.classicsTitle }}</h3>
+                  <div class="cw-big-pills">
+                    <span>{{ i18n.t().cards.freteGratis }}</span>
+                    <span>{{ i18n.t().cards.semJuros10x }}</span>
+                  </div>
+                  @if (classicoDestaque(); as classico) {
+                    <div class="cw-big-visual">
+                      <img [src]="classico.imagemUrl" [alt]="classico.nome" draggable="false" />
+                    </div>
+                  }
+                </article>
+              }
+              @case ('pix') {
+                <!-- Card 5: Pix Day ColdWheels com imagem única padronizada -->
+                <article #bigCardEl appFrostSpotlight class="cw-big-card card-pix" (click)="aoClicarCardDestaque('ofertas-1212')">
+                  <span class="cw-big-kicker">{{ i18n.t().cards.pixKicker }}</span>
+                  <h3>{{ i18n.t().cards.pixTitle }}</h3>
+                  <div class="cw-big-pills">
+                    <span>{{ i18n.t().cards.cupomEspecial }}</span>
+                    <span>{{ i18n.t().cards.freteMaisRapido }}</span>
+                  </div>
+                  @if (pixDestaque(); as prod) {
+                    <div class="cw-big-visual">
+                      <img [src]="prod.imagemUrl" [alt]="prod.nome" draggable="false" />
+                    </div>
+                  } @else {
+                    <div class="cw-big-pix-graphic">
+                      <mat-icon>ac_unit</mat-icon>
+                      <strong>FROST CLUB</strong>
+                      <small>Colecionadores VIP</small>
+                    </div>
+                  }
+                </article>
+              }
+            }
+          }
+        </div>
+
+        <button
+          type="button"
+          class="cw-carousel-nav cw-carousel-next"
+          (click)="$event.stopPropagation(); rolarCardsDestaque('right')"
+          aria-label="Rolar destaques para direita"
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 1: OFERTAS RELÂMPAGO 12/12 (ÁREA ESPECIAL COM NEVE) -->
+    <section id="ofertas-1212" class="cw-catalog-section cw-ofertas-special" appScrollReveal>
+      <div class="cw-snow-layer" aria-hidden="true">
+        @for (floco of flocosNeve1212; track floco.id) {
+          <span
+            class="cw-snowflake"
+            [style.left.%]="floco.left"
+            [style.width.px]="floco.size"
+            [style.height.px]="floco.size"
+            [style.opacity]="floco.opacity"
+            [style.filter]="'blur(' + floco.blur + 'px)'"
+            [style.animation-duration.s]="floco.duration"
+            [style.animation-delay.s]="floco.delay"
+            [style.--snow-drift.px]="floco.drift"
+          ></span>
+        }
+      </div>
+
+      <div class="cw-section-header">
+        <div class="cw-section-title-group">
+          <h2>
+            {{ i18n.t().ofertas.precos }}
+            <app-highlighted-text from="bottom" [delay]="0.12" [inView]="true">{{ i18n.t().ofertas.congelados }}</app-highlighted-text>
+            {{ i18n.t().ofertas.porTempo }}
+            <app-highlighted-text from="bottom" [delay]="0.32" [inView]="true">{{ i18n.t().ofertas.limitado }}</app-highlighted-text>
+          </h2>
+        </div>
+        <div class="cw-ice-timer-wrap">
+          <div class="cw-section-timer cw-ice-cube-timer font-mono">
+            <span class="cw-ice-cube-sheen" aria-hidden="true"></span>
+            <mat-icon>schedule</mat-icon>
+            <span>{{ countdown().dias }}d {{ countdown().horas }}:{{ countdown().minutos }}:{{ countdown().segundos }}</span>
+            <span class="cw-ice-cube-drip cw-drip-a" aria-hidden="true"></span>
+            <span class="cw-ice-cube-drip cw-drip-b" aria-hidden="true"></span>
+            <span class="cw-ice-cube-drip cw-drip-c" aria-hidden="true"></span>
+          </div>
+          <div class="cw-ice-melt-pool" aria-hidden="true">
+            <svg class="cw-melt-pool-svg" viewBox="0 0 280 34" preserveAspectRatio="none" fill="none">
+              <defs>
+                <filter id="cwPoolSoft" x="-15%" y="-30%" width="130%" height="160%">
+                  <feGaussianBlur stdDeviation="1.4" />
+                </filter>
+                <filter id="cwSpecSoft" x="-10%" y="-30%" width="120%" height="160%">
+                  <feGaussianBlur stdDeviation="0.55" />
+                </filter>
+                <linearGradient id="cwPoolFill" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.08" />
+                  <stop offset="45%" stop-color="#7dd3fc" stop-opacity="0.32" />
+                  <stop offset="78%" stop-color="#bae6fd" stop-opacity="0.48" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.18" />
+                </linearGradient>
+                <linearGradient id="cwPoolSpecular" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                  <stop offset="55%" stop-color="#ffffff" stop-opacity="0.54" />
+                  <stop offset="84%" stop-color="#e0f2fe" stop-opacity="0.72" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <!-- Poça principal orgânica difusa, fundindo-se ao fundo -->
+              <path
+                class="cw-pool-body"
+                d="M22 15 C58 11, 112 13, 162 10 C198 8, 232 5, 248 10 C262 15, 268 22, 248 26 C224 31, 178 29, 134 26 C82 23, 36 24, 18 20 C10 18, 13 16, 22 15 Z"
+                fill="url(#cwPoolFill)"
+                filter="url(#cwPoolSoft)"
+              />
+              <!-- Menisco / brilho especular suave da água acumulada à direita -->
+              <path
+                class="cw-pool-highlight"
+                d="M148 21 C182 23, 218 23, 242 20 C249 18.5, 250 16, 243 13.5"
+                stroke="url(#cwPoolSpecular)"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                filter="url(#cwSpecSoft)"
+              />
+              <!-- Filete suave de tensão superficial conectando o cubo à poça na direita -->
+              <path
+                d="M206 3 C210 7, 216 9, 223 10 C216 12, 206 11, 199 8 C203 6, 204 4, 206 3 Z"
+                fill="rgba(224, 242, 254, 0.38)"
+                filter="url(#cwPoolSoft)"
+              />
+            </svg>
+            <span class="cw-puddle-ripple"></span>
+          </div>
+        </div>
+      </div>
+
+      @if (carregando()) {
+        <div class="cw-products-grid">
+          @for (s of [1, 2, 3, 4]; track s) {
+            <div class="cw-product-skeleton"></div>
+          }
+        </div>
+      } @else {
+        <div class="cw-products-grid">
+          @for (produto of ofertas1212(); track produto.tipo + '-' + produto.id) {
+            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5">
+              <div class="cw-product-img-wrap">
+                <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
+              </div>
+
+              <div class="cw-product-body">
+                <span class="cw-product-category">{{ i18n.traduzirCategoria(produto.categoriaNome) }}</span>
+                <h3 class="cw-product-name" [title]="produto.nome">{{ produto.nome }}</h3>
+
+                <div class="cw-price-block">
+                  <span class="cw-old-price">{{ formatarMoeda(produto.precoOriginal) }}</span>
+                  <div class="cw-current-price-row">
+                    <strong class="cw-current-price">{{ formatarMoeda(produto.preco) }}</strong>
+                    <span class="cw-discount-inline">{{ produto.descontoPercentual }}% OFF</span>
+                  </div>
+                  <span class="cw-installment">{{ i18n.t().produtos.em6xDe }} {{ calcularParcela(produto.preco) }} {{ i18n.t().produtos.semJuros }}</span>
+                </div>
+
+                <div class="cw-free-shipping">
+                  <mat-icon>local_shipping</mat-icon>
+                  <span>{{ i18n.t().produtos.freteGratis }}</span>
+                </div>
+
+                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(produto)">
+                  <mat-icon>add_shopping_cart</mat-icon>
+                  <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- SEÇÃO 2: MINIATURAS COLECIONÁVEIS -->
+    <section id="miniaturas" class="cw-catalog-section cw-section-featured-title" appScrollReveal>
+      <div class="cw-section-header">
+        <div class="cw-section-title-group">
+          <h2>{{ i18n.t().produtos.miniaturasTitulo }}</h2>
+        </div>
+      </div>
+
+      @if (carrinhosFiltrados().length === 0 && !carregando()) {
+        <div class="cw-empty-state">
+          <mat-icon>search_off</mat-icon>
+          <p>{{ i18n.t().produtos.nenhumaMiniatura }}</p>
+          <button type="button" class="cw-chip active" (click)="onBuscaChange(''); selecionarCategoria(null)">
+            {{ i18n.t().produtos.limparFiltros }}
+          </button>
+        </div>
+      } @else {
+        <div class="cw-products-grid">
+          @for (produto of carrinhosFiltrados(); track produto.id) {
+            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5">
+              <div class="cw-product-img-wrap">
+                <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
+              </div>
+
+              <div class="cw-product-body">
+                <span class="cw-product-category">{{ i18n.traduzirCategoria(produto.categoriaNome) }}</span>
+                <h3 class="cw-product-name" [title]="produto.nome">{{ produto.nome }}</h3>
+
+                <div class="cw-price-block">
+                  <span class="cw-old-price">{{ formatarMoeda(produto.precoOriginal) }}</span>
+                  <div class="cw-current-price-row">
+                    <strong class="cw-current-price">{{ formatarMoeda(produto.preco) }}</strong>
+                    <span class="cw-discount-inline">{{ produto.descontoPercentual }}% OFF</span>
+                  </div>
+                  <span class="cw-installment">{{ i18n.t().produtos.em6xDe }} {{ calcularParcela(produto.preco) }} {{ i18n.t().produtos.semJuros }}</span>
+                </div>
+
+                <div class="cw-free-shipping">
+                  <mat-icon>local_shipping</mat-icon>
+                  <span>{{ i18n.t().produtos.freteGratis }}</span>
+                </div>
+
+                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(produto)">
+                  <mat-icon>add_shopping_cart</mat-icon>
+                  <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- SEÇÃO 3: PISTAS DE ALTA VELOCIDADE -->
+    <section id="pistas" class="cw-catalog-section cw-section-featured-title" appScrollReveal>
+      <div class="cw-section-header">
+        <div class="cw-section-title-group">
+          <h2>{{ i18n.t().produtos.pistasTitulo }}</h2>
+        </div>
+      </div>
+
+      <div class="cw-products-grid cw-pistas-grid">
+        @for (pista of pistasFiltradas(); track pista.id) {
+          <article class="cw-product-card" appInteractiveCard [tiltMax]="4">
+            <div class="cw-product-img-wrap">
+              <img [src]="pista.imagemUrl" [alt]="pista.nome" loading="lazy" />
+            </div>
+
+            <div class="cw-product-body">
+              <span class="cw-product-category">{{ i18n.t().produtos.conjuntoOficial }}</span>
+              <h3 class="cw-product-name" [title]="pista.nome">{{ pista.nome }}</h3>
+
+              <div class="cw-price-block">
+                <span class="cw-old-price">{{ formatarMoeda(pista.precoOriginal) }}</span>
+                <div class="cw-current-price-row">
+                  <strong class="cw-current-price">{{ formatarMoeda(pista.preco) }}</strong>
+                  <span class="cw-discount-inline">{{ pista.descontoPercentual }}% OFF</span>
+                </div>
+                <span class="cw-installment">{{ i18n.t().produtos.em6xDe }} {{ calcularParcela(pista.preco) }} {{ i18n.t().produtos.semJuros }}</span>
+              </div>
+
+              <div class="cw-free-shipping">
+                <mat-icon>local_shipping</mat-icon>
+                <span>{{ i18n.t().produtos.freteGratis }}</span>
+              </div>
+
+              <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(pista)">
+                <mat-icon>add_shopping_cart</mat-icon>
+                <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  </main>
+
+  <!-- RODAPÉ CLARO COLDWHEELS -->
+  <footer class="cw-store-footer">
+    <div class="cw-footer-inner">
+      <div>
+        <strong class="cw-footer-brand">COLDWHEELS</strong>
+        <p>{{ i18n.t().rodape.descricao }}</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DRAWER LATERAL DO CARRINHO -->
+  @if (carrinhoAberto()) {
+    <div class="cw-cart-backdrop" (click)="fecharCarrinho()">
+      <aside class="cw-cart-drawer" (click)="$event.stopPropagation()">
+        <div class="cw-cart-drawer-header">
+          <h3>{{ i18n.t().carrinho.titulo }} ({{ cart.totalItens() }})</h3>
+          <button type="button" class="cw-cart-close" (click)="fecharCarrinho()" aria-label="Fechar carrinho">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <div class="cw-cart-drawer-body">
+          @if (cart.itens().length === 0) {
+            <div class="cw-cart-empty">
+              <mat-icon>shopping_cart</mat-icon>
+              <p>{{ i18n.t().carrinho.vazioTitulo }}</p>
+              <span>{{ i18n.t().carrinho.vazioSub }}</span>
+            </div>
+          } @else {
+            @for (item of cart.itens(); track item.tipo + '-' + item.id) {
+              <div class="cw-cart-item">
+                <img [src]="item.imagemUrl" [alt]="item.nome" />
+                <div class="cw-cart-item-info">
+                  <strong>{{ item.nome }}</strong>
+                  <small>{{ formatarMoeda(item.preco) }}</small>
+                  <div class="cw-qty-controls">
+                    <button type="button" (click)="cart.alterarQuantidade(item.id, item.tipo, -1)">-</button>
+                    <span>{{ item.quantidade }}</span>
+                    <button type="button" (click)="cart.alterarQuantidade(item.id, item.tipo, 1)">+</button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="cw-cart-remove"
+                  (click)="cart.remover(item.id, item.tipo)"
+                  aria-label="Remover item"
+                >
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            }
+          }
+        </div>
+
+        @if (cart.itens().length > 0) {
+          <div class="cw-cart-drawer-footer">
+            <div class="cw-cart-total-row">
+              <span>{{ i18n.t().carrinho.subtotal }}</span>
+              <strong>{{ formatarMoeda(cart.subtotal()) }}</strong>
+            </div>
+            <button type="button" class="cw-checkout-btn" (click)="finalizarCompraDemo()">
+              {{ i18n.t().carrinho.finalizar }}
+            </button>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+
+  <!-- TOAST DE FEEDBACK -->
+  @if (toastMensagem()) {
+    <div class="cw-toast" role="status">
+      <mat-icon>check_circle</mat-icon>
+      <span>{{ toastMensagem() }}</span>
+    </div>
+  }
+
+  <!-- MODAL DE LOGIN RÁPIDO -->
+  <app-login-modal />
+</div>

@@ -1,0 +1,172 @@
+<header class="cw-store-header">
+  <div class="cw-header-inner">
+    <!-- Linha principal: logo + módulo acoplado (busca + navegação) + ações (login, carrinho, idioma) -->
+    <div class="cw-header-top">
+      <a routerLink="/" class="cw-logo-link" (click)="onLogoClick($event)" title="ColdWheels - Loja Oficial">
+        <img
+          src="http://localhost:8080/arquivos/assets/coldwheels-sidebar-logo.webp"
+          alt="ColdWheels - Miniaturas & Pistas"
+          class="cw-logo-img"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
+        />
+        <span class="cw-logo-fallback">COLDWHEELS</span>
+      </a>
+
+      <div class="cw-search-dock">
+        <form class="cw-search-box" (ngSubmit)="onBuscar()">
+          <div class="cw-search-field">
+            <input
+              id="cw-store-search"
+              type="search"
+              name="busca"
+              [(ngModel)]="termoBusca"
+              (ngModelChange)="onBuscar()"
+              placeholder=" "
+              autocomplete="off"
+            />
+            <label for="cw-store-search" class="cw-search-label">
+              {{ i18n.t().header.buscarLabel }}
+            </label>
+          </div>
+          @if (termoBusca) {
+            <button type="button" class="cw-search-clear" (click)="limparBusca()" title="Limpar busca">
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+          <button type="submit" class="cw-search-btn" aria-label="Pesquisar">
+            <mat-icon>search</mat-icon>
+          </button>
+        </form>
+
+        <nav class="cw-nav-links" aria-label="Navegação principal da loja">
+          @if (lampPronta()) {
+            <span
+              class="cw-tubelight-lamp"
+              aria-hidden="true"
+              [style.transform]="'translateX(' + lampLeft() + 'px)'"
+              [style.width.px]="lampWidth()"
+            ></span>
+          }
+
+          <a
+            #navLinkEl
+            data-tab="ofertas-1212"
+            href="#ofertas-1212"
+            class="cw-nav-highlight"
+            [class.cw-nav-active]="abaAtiva() === 'ofertas-1212'"
+            (click)="irParaSecao('ofertas-1212', $event)"
+          >
+            {{ i18n.t().header.ofertas1212 }}
+            <span class="cw-hot-badge">{{ i18n.t().header.hoje }}</span>
+          </a>
+          <a
+            #navLinkEl
+            data-tab="minha-colecao"
+            href="#minha-colecao"
+            [class.cw-nav-active]="abaAtiva() === 'minha-colecao'"
+            (click)="irParaSecao('minha-colecao', $event)"
+          >
+            {{ i18n.t().header.minhaColecao }}
+          </a>
+          <a
+            #navLinkEl
+            data-tab="miniaturas"
+            href="#miniaturas"
+            [class.cw-nav-active]="abaAtiva() === 'miniaturas'"
+            (click)="irParaSecao('miniaturas', $event)"
+          >
+            {{ i18n.t().header.carros }}
+          </a>
+          <a
+            #navLinkEl
+            data-tab="pistas"
+            href="#pistas"
+            [class.cw-nav-active]="abaAtiva() === 'pistas'"
+            (click)="irParaSecao('pistas', $event)"
+          >
+            {{ i18n.t().header.pistas }}
+          </a>
+        </nav>
+      </div>
+
+      <div class="cw-user-actions">
+        @if (auth.autenticado()) {
+          <div class="cw-user-logged">
+            <span class="cw-avatar">{{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }}</span>
+            <span class="cw-user-name">{{ auth.usuarioAtual()?.nome }}</span>
+            <button type="button" class="cw-logout-btn" (click)="onSairClick()" [title]="i18n.t().header.sair">
+              {{ i18n.t().header.sair }}
+            </button>
+          </div>
+        } @else {
+          <button type="button" class="cw-login-btn" (click)="onEntrarClick()">
+            <mat-icon>person_outline</mat-icon>
+            <span>{{ i18n.t().header.entrarCadastrar }}</span>
+          </button>
+        }
+
+        <button
+          type="button"
+          class="cw-cart-btn"
+          (click)="abrirCarrinho.emit()"
+          aria-label="Abrir carrinho de compras"
+        >
+          <mat-icon>shopping_cart</mat-icon>
+          @if (cart.totalItens() > 0) {
+            <span class="cw-cart-badge">{{ cart.totalItens() }}</span>
+          }
+        </button>
+
+        <div class="cw-lang-wrap">
+          <button
+            #langTrigger
+            id="cw-lang-trigger"
+            type="button"
+            class="cw-lang-trigger"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="menuIdiomaAberto()"
+            [attr.commandfor]="'cw-lang-menu'"
+            [attr.command]="'toggle-popover'"
+            (click)="onLangTriggerClick()"
+            (keydown)="onLangTriggerKeydown($event)"
+            [title]="i18n.t().header.selecionarIdioma"
+          >
+            <mat-icon class="cw-lang-globe" aria-hidden="true">language</mat-icon>
+            <span>{{ i18n.idiomaAtual().short }}</span>
+            <mat-icon class="cw-lang-chevron" aria-hidden="true">expand_more</mat-icon>
+          </button>
+
+          <div
+            #langMenu
+            id="cw-lang-menu"
+            popover="auto"
+            class="cw-lang-popover"
+            (toggle)="onLangPopoverToggle($event)"
+          >
+            <div
+              #langGroup
+              class="cw-lang-list"
+              [attr.focusgroup]="'menu nomemory'"
+              aria-labelledby="cw-lang-trigger"
+            >
+              <div role="group" [attr.aria-label]="i18n.t().header.idiomasGrupo">
+                @for (idioma of i18n.idiomas; track idioma.code) {
+                  <button
+                    type="button"
+                    class="cw-lang-option"
+                    role="menuitemradio"
+                    [attr.aria-checked]="i18n.idiomaAtual().code === idioma.code"
+                    (click)="selecionarIdioma(idioma)"
+                  >
+                    <span class="cw-lang-option-label">{{ idioma.label }}</span>
+                    <span class="cw-lang-option-code" aria-hidden="true">{{ idioma.short }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

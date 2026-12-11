@@ -2,25 +2,44 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
-import { API, AuthService, visitante } from './auth.service';
+import { API, AuthService } from './auth.service';
 
 export const sessaoInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(API + '/')) return next(req);
+
   const auth = inject(AuthService);
   const router = inject(Router);
-  const apiRequest = req.clone({
-    withCredentials: true,
-    setHeaders: { 'X-ColdWheels-Request': '1', 'X-Requested-With': 'XMLHttpRequest' }
-  });
-  return next(apiRequest).pipe(catchError((error: HttpErrorResponse) => {
-    if (req.url !== API + '/auth/me') {
-      if (error.status === 401) {
-        auth.sessao.set(visitante);
-        void router.navigateByUrl('/entrar');
-      } else if (error.status === 403) {
-        void router.navigateByUrl('/sem-acesso');
+  const token = auth.getAccessToken();
+
+  const headers: Record<string, string> = {
+    'X-ColdWheels-Request': '1',
+    'X-Requested-With': 'XMLHttpRequest'
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const apiRequest = req.clone({ setHeaders: headers });
+
+  return next(apiRequest).pipe(
+    catchError((error: HttpErrorResponse) => {
+      const ehAuthPublico =
+        req.url === API + '/auth/me' ||
+        req.url === API + '/auth/login' ||
+        req.url === API + '/auth/registrar';
+
+      if (!ehAuthPublico) {
+        if (error.status === 401) {
+          auth.limparSessaoLocal();
+          const urlAtual = router.url.split('?')[0];
+          if (urlAtual !== '/' && urlAtual !== '') {
+            void router.navigateByUrl('/entrar');
+          }
+        } else if (error.status === 403) {
+          void router.navigateByUrl('/sem-acesso');
+        }
       }
-    }
-    return throwError(() => error);
-  }));
+      return throwError(() => error);
+    })
+  );
 };

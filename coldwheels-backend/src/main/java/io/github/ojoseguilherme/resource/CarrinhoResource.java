@@ -17,6 +17,7 @@ import io.github.ojoseguilherme.mapper.CarrinhoMapper;
 import io.github.ojoseguilherme.model.Carrinho;
 import io.github.ojoseguilherme.service.ArquivoService;
 import io.github.ojoseguilherme.service.CarrinhoService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -49,6 +50,7 @@ public class CarrinhoResource {
     ArquivoService arquivoService;
 
     @GET
+    @PermitAll
     @Operation(
         summary = "Lista carrinhos com paginação e suporte a filtro por nome e/ou idCategoria"
     )
@@ -78,6 +80,7 @@ public class CarrinhoResource {
 
     @GET
     @Path("/todos")
+    @PermitAll
     @Operation(summary = "Lista todos os carrinhos sem paginação")
     public Response buscarTodosSemPaginacao() {
         return Response.ok(
@@ -90,6 +93,7 @@ public class CarrinhoResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     @Operation(summary = "Busca um carrinho por ID")
     public Response buscarPorId(@PathParam("id") Long id) {
         Carrinho carrinho = service.findById(id);

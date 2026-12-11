@@ -1,0 +1,113 @@
+<div class="cw-page-race-layer" aria-hidden="true">
+  <svg
+    class="cw-race-svg"
+    [attr.width]="dims().width"
+    [attr.height]="dims().height"
+    [attr.viewBox]="'0 0 ' + dims().width + ' ' + dims().height"
+    fill="none"
+  >
+    <defs>
+      <!-- Padrão quadriculado para a linha de chegada -->
+      <pattern id="cwCheckered" width="8" height="8" patternUnits="userSpaceOnUse">
+        <rect width="4" height="4" fill="#0F172A" />
+        <rect x="4" y="4" width="4" height="4" fill="#0F172A" />
+        <rect x="4" y="0" width="4" height="4" fill="#FFFFFF" />
+        <rect x="0" y="4" width="4" height="4" fill="#FFFFFF" />
+      </pattern>
+      <!-- Sombra de viaduto para dar profundidade sobre o carrossel -->
+      <filter id="cwViaductShadow" x="-10%" y="-5%" width="120%" height="110%">
+        <feDropShadow dx="4" dy="3" stdDeviation="4" flood-color="#0D1624" flood-opacity="0.18" />
+      </filter>
+    </defs>
+
+    <!-- Mureta/borda opaca do viaduto da pista -->
+    <path
+      [attr.d]="dims().centerPath"
+      stroke="#9bd8f7"
+      stroke-width="42"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      filter="url(#cwViaductShadow)"
+    />
+
+    <!-- Leito opaco da pista de 3 faixas (cobre o carrossel por baixo como viaduto) -->
+    <path
+      [attr.d]="dims().centerPath"
+      stroke="#d6f0ff"
+      stroke-width="38"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Traçado central tracejado -->
+    <path
+      #pathCenterLane
+      [attr.d]="dims().centerPath"
+      stroke="#38bdf8"
+      stroke-width="1.6"
+      stroke-dasharray="10 10"
+      fill="none"
+      opacity="0.72"
+    />
+
+    <!-- Raias invisíveis para guiar os carrinhos da esquerda e da direita -->
+    <path #pathLeftLane [attr.d]="dims().leftLanePath" stroke="transparent" stroke-width="1" fill="none" />
+    <path #pathRightLane [attr.d]="dims().rightLanePath" stroke="transparent" stroke-width="1" fill="none" />
+
+    <!-- Semáforo estilo Fórmula 1 + Linha de LARGADA (topo esquerdo) -->
+    <g [attr.transform]="'translate(' + (dims().leftX - 22) + ',' + (dims().startY - 30) + ')'">
+      <!-- Carcaça do semáforo F1 -->
+      <rect x="0" y="0" width="44" height="15" rx="5" fill="#0D1624" stroke="#334155" stroke-width="1" />
+      <circle #f1Light1 class="cw-f1-light" cx="10" cy="7.5" r="3.6" />
+      <circle #f1Light2 class="cw-f1-light" cx="22" cy="7.5" r="3.6" />
+      <circle #f1Light3 class="cw-f1-light" cx="34" cy="7.5" r="3.6" />
+      <!-- Faixa de largada -->
+      <rect x="2" y="21" width="40" height="6" rx="2.5" fill="#0284C7" opacity="0.85" />
+    </g>
+
+    <!-- Linha de CHEGADA quadriculada (final direito) -->
+    <g [attr.transform]="'translate(' + (dims().rightX - 22) + ',' + (dims().endY - 4) + ')'">
+      <rect width="44" height="12" rx="3" fill="url(#cwCheckered)" stroke="#0F172A" stroke-width="1" />
+      <text x="22" y="25" text-anchor="middle" fill="#0D1624" font-size="8" font-weight="900" letter-spacing="0.8">
+        {{ i18n.t().pista.chegada }}
+      </text>
+    </g>
+  </svg>
+
+  <!-- Pelotão com 8 carrinhos correndo pelas 3 raias -->
+  @for (car of carros; track car.id) {
+    <div #raceCarEl class="cw-mini-car" [title]="car.title">
+      <svg viewBox="0 0 40 20" width="32" height="16" fill="none">
+        <path d="M0 10H6" [attr.stroke]="car.trailColor" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+        <rect x="6" y="3.5" width="28" height="13" rx="5.5" [attr.fill]="car.bodyColor" />
+        <rect x="8" y="8.5" width="24" height="3" rx="1.5" [attr.fill]="car.stripeColor" />
+        <rect x="15" y="5.5" width="10" height="9" rx="2.5" [attr.fill]="car.cabinColor" opacity="0.88" />
+        <circle cx="32.5" cy="7" r="1.4" fill="#FEF08A" />
+        <circle cx="32.5" cy="13" r="1.4" fill="#FEF08A" />
+        <rect x="10" y="1.8" width="5.5" height="2.2" rx="1" fill="#0F172A" />
+        <rect x="24.5" y="1.8" width="5.5" height="2.2" rx="1" fill="#0F172A" />
+        <rect x="10" y="16" width="5.5" height="2.2" rx="1" fill="#0F172A" />
+        <rect x="24.5" y="16" width="5.5" height="2.2" rx="1" fill="#0F172A" />
+      </svg>
+    </div>
+  }
+
+  <!-- Confetes sutis de comemoração quando o vencedor cruza a chegada -->
+  <div
+    #confettiBurst
+    class="cw-confetti-burst"
+    [style.left.px]="dims().rightX - 11"
+    [style.top.px]="dims().endY - 4"
+  >
+    @for (c of confetes; track $index) {
+      <span
+        class="cw-confetti-piece"
+        [style.--dx]="c.dx"
+        [style.--dy]="c.dy"
+        [style.--rot]="c.rot"
+        [style.background]="c.color"
+        [style.animation-delay]="c.delay"
+      ></span>
+    }
+  </div>
+</div>

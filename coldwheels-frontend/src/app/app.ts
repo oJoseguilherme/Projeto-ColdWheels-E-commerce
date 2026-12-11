@@ -10,6 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 
 import { AuthService } from './auth/auth.service';
 import { SidebarService } from './services/sidebar.service';
+import { I18nService } from './services/i18n.service';
 
 @Component({
   imports: [
@@ -26,6 +27,7 @@ import { SidebarService } from './services/sidebar.service';
 })
 export class App implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
   protected readonly title = signal('coldwheels-frontend');
   protected readonly isStoreRoute = signal(true);
 
@@ -48,8 +50,14 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
+  sair(): void {
+    this.auth.logout();
+    void this.router.navigateByUrl('/');
+  }
+
   ngOnInit(): void {
     this.atualizarModoRota(this.router.url);
+    this.auth.carregar().subscribe();
 
     if (typeof window !== 'undefined') {
       // Estado inicial: no topo da página

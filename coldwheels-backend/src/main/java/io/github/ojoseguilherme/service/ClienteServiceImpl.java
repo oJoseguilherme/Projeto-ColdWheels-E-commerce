@@ -17,6 +17,7 @@ import io.github.ojoseguilherme.model.Pessoa;
 import io.github.ojoseguilherme.repository.ClienteRepository;
 import io.github.ojoseguilherme.repository.MunicipioRepository;
 import io.github.ojoseguilherme.repository.PessoaRepository;
+import io.github.ojoseguilherme.security.KeycloakAdminService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -32,6 +33,9 @@ public class ClienteServiceImpl implements ClienteService {
 
     @Inject
     MunicipioRepository municipioRepository;
+
+    @Inject
+    KeycloakAdminService keycloakAdminService;
 
     @Override
     @Transactional
@@ -99,6 +103,7 @@ public class ClienteServiceImpl implements ClienteService {
     public void delete(Long id) {
         Cliente cliente = findEntityById(id);
         Pessoa pessoa = cliente.getPessoa();
+        String keycloakSubject = cliente.getKeycloakSubject();
 
         clienteRepository.delete(cliente);
 
@@ -111,6 +116,14 @@ public class ClienteServiceImpl implements ClienteService {
         clienteRepository.flush();
 
         pessoaRepository.delete(pessoa);
+
+        if (keycloakSubject != null && !keycloakSubject.isBlank()) {
+            try {
+                keycloakAdminService.excluirUsuario(keycloakSubject);
+            } catch (Exception ignored) {
+                // Evita falhar se o usuário já tiver sido removido no Keycloak
+            }
+        }
     }
 
     private Cliente findEntityById(Long id) {

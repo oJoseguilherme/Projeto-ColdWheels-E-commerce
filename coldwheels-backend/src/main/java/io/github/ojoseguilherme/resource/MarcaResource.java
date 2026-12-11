@@ -5,6 +5,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import io.github.ojoseguilherme.dto.MarcaRequestDTO;
 import io.github.ojoseguilherme.service.MarcaService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -29,6 +30,7 @@ public class MarcaResource {
     MarcaService service;
 
     @GET
+    @PermitAll
     @Operation(summary = "Lista todas as marcas cadastradas")
     public Response buscarTodas() {
         return Response.ok(service.findAll()).build();
@@ -43,6 +45,7 @@ public class MarcaResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     @Operation(summary = "Busca uma marca por ID")
     public Response buscarPorId(@PathParam("id") Long id) {
         return Response.ok(service.findById(id)).build();

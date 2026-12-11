@@ -42,6 +42,13 @@
        url('https://fonts.gstatic.com/s/archivo/v25/k3k6o8UDI-1M0wlSV9XAw6lQkqWY8Q82sJaRE-NWIDdgffTT0zRp8A.ttf') format('truetype');
 }
 
+/* Propriedade CSS animável para o gelo surgir e se espalhar a partir do cursor */
+@property --frost-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   --cw-font-brand: 'Heavy Heap', 'Impact', sans-serif;
   --cw-font-heading: 'Archivo Black', 'Archivo', sans-serif;

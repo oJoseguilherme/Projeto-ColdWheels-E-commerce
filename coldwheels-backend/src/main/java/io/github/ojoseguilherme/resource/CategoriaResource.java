@@ -6,6 +6,7 @@ import io.github.ojoseguilherme.dto.CategoriaRequestDTO;
 import io.github.ojoseguilherme.mapper.CategoriaMapper;
 import io.github.ojoseguilherme.model.Categoria;
 import io.github.ojoseguilherme.service.CategoriaService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -30,12 +31,14 @@ public class CategoriaResource {
     CategoriaService service;
 
     @GET
+    @PermitAll
     public Response buscarTodas() {
         return Response.ok(service.findAll().stream().map(CategoriaMapper::toResponseDTO).toList()).build();
     }
 
     @GET
     @Path("/{id}")
+    @PermitAll
     public Response buscarPorId(@PathParam("id") Long id) {
         Categoria categoria = service.findById(id);
         if (categoria == null) {
@@ -46,6 +49,7 @@ public class CategoriaResource {
 
     @GET
     @Path("/find/{nome}")
+    @PermitAll
     public Response buscarPorNome(@PathParam("nome") String nome) {
         return Response.ok(service.findByNome(nome).stream().map(CategoriaMapper::toResponseDTO).toList()).build();
     }

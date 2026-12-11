@@ -25,7 +25,7 @@ describe('Autorização das rotas ColdWheels', () => {
     expect(destinoPermitido('cadastro', cliente)).toBe('/catalogo');
   });
   it('admin pode entrar no painel e ver o catálogo', () => {
-    expect(inicioDaSessao(admin)).toBe('/');
+    expect(inicioDaSessao(admin)).toBe('/admin');
     expect(destinoPermitido(undefined, admin)).toBe(true);
     expect(destinoPermitido('catalogo', admin)).toBe(true);
   });

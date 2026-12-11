@@ -5,7 +5,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import io.github.ojoseguilherme.model.Arquivo;
 import io.github.ojoseguilherme.service.ArquivoService;
-import jakarta.annotation.security.RolesAllowed;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -22,7 +22,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
     name = "Arquivos",
     description = "Endpoints para visualização e download de arquivos armazenados no Object Storage S3"
 )
-@RolesAllowed({"ADMIN", "CLIENTE"})
+@PermitAll
 public class ArquivoResource {
 
     @Inject

@@ -1,0 +1,154 @@
+<div class="cw-catalog-page">
+  <app-store-header
+    [termoBusca]="termoBusca()"
+    (termoBuscaChange)="onBuscaChange($event)"
+    (navegarSecao)="onNavegarSecao($event)"
+    (abrirCarrinho)="abrirCarrinho()"
+  />
+
+  <!-- HERO 3D ESTILO HALVENMOTOS ADAPTADO PARA CARROS OU PISTAS (sempre montado para evitar piscada) -->
+  <app-showcase-hero
+    [items]="showcaseItems()"
+    [heroWord]="heroWord()"
+    [panelTitle]="panelTitle()"
+    [ctaLabel]="i18n.t().produtos.adicionarCarrinho"
+    (comprar)="onComprarHero($event)"
+  />
+
+  <!-- VITRINE COMPLETA DE CARDS DA SEÇÃO -->
+  <main class="cw-catalog-main">
+    <section class="cw-catalog-section" appScrollReveal [revealKey]="tipo()">
+      <div class="cw-section-header">
+        <h2>{{ panelTitle() }}</h2>
+      </div>
+
+      @if (carregando()) {
+        <div class="cw-products-grid" [class.cw-pistas-grid]="tipo() === 'pistas'">
+          @for (s of [1, 2, 3, 4]; track s) {
+            <div class="cw-product-skeleton"></div>
+          }
+        </div>
+      } @else if (itensFiltrados().length === 0) {
+        <div class="cw-empty-state">
+          <mat-icon>search_off</mat-icon>
+          <p>{{ i18n.t().produtos.nenhumaMiniatura }}</p>
+          <button type="button" class="cw-clear-filter-btn" (click)="onBuscaChange('')">
+            {{ i18n.t().produtos.limparFiltros }}
+          </button>
+        </div>
+      } @else {
+        <div class="cw-products-grid" [class.cw-pistas-grid]="tipo() === 'pistas'">
+          @for (produto of itensFiltrados(); track produto.tipo + '-' + produto.id) {
+            <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5">
+              <div class="cw-product-img-wrap">
+                <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
+              </div>
+
+              <div class="cw-product-body">
+                <span class="cw-product-category">{{ i18n.traduzirCategoria(produto.categoriaNome) }}</span>
+                <h3 class="cw-product-name" [title]="produto.nome">{{ produto.nome }}</h3>
+
+                <div class="cw-price-block">
+                  <span class="cw-old-price">{{ formatarMoeda(produto.precoOriginal) }}</span>
+                  <div class="cw-current-price-row">
+                    <strong class="cw-current-price">{{ formatarMoeda(produto.preco) }}</strong>
+                    <span class="cw-discount-inline">{{ produto.descontoPercentual }}% OFF</span>
+                  </div>
+                  <span class="cw-installment">{{ i18n.t().produtos.em6xDe }} {{ calcularParcela(produto.preco) }} {{ i18n.t().produtos.semJuros }}</span>
+                </div>
+
+                <div class="cw-free-shipping">
+                  <mat-icon>local_shipping</mat-icon>
+                  <span>{{ i18n.t().produtos.freteGratis }}</span>
+                </div>
+
+                <button type="button" appFrostSpotlight class="cw-add-cart-btn" (click)="adicionarAoCarrinho(produto)">
+                  <mat-icon>add_shopping_cart</mat-icon>
+                  <span>{{ i18n.t().produtos.adicionarCarrinho }}</span>
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="cw-store-footer">
+    <div class="cw-footer-inner">
+      <div>
+        <strong class="cw-footer-brand">COLDWHEELS</strong>
+        <p>{{ i18n.t().rodape.descricao }}</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DRAWER LATERAL DO CARRINHO -->
+  @if (carrinhoAberto()) {
+    <div class="cw-cart-backdrop" (click)="fecharCarrinho()">
+      <aside class="cw-cart-drawer" (click)="$event.stopPropagation()">
+        <div class="cw-cart-drawer-header">
+          <h3>{{ i18n.t().carrinho.titulo }} ({{ cart.totalItens() }})</h3>
+          <button type="button" class="cw-cart-close" (click)="fecharCarrinho()" aria-label="Fechar carrinho">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <div class="cw-cart-drawer-body">
+          @if (cart.itens().length === 0) {
+            <div class="cw-cart-empty">
+              <mat-icon>shopping_cart</mat-icon>
+              <p>{{ i18n.t().carrinho.vazioTitulo }}</p>
+              <span>{{ i18n.t().carrinho.vazioSub }}</span>
+            </div>
+          } @else {
+            @for (item of cart.itens(); track item.tipo + '-' + item.id) {
+              <div class="cw-cart-item">
+                <img [src]="item.imagemUrl" [alt]="item.nome" />
+                <div class="cw-cart-item-info">
+                  <strong>{{ item.nome }}</strong>
+                  <small>{{ formatarMoeda(item.preco) }}</small>
+                  <div class="cw-qty-controls">
+                    <button type="button" (click)="cart.alterarQuantidade(item.id, item.tipo, -1)">-</button>
+                    <span>{{ item.quantidade }}</span>
+                    <button type="button" (click)="cart.alterarQuantidade(item.id, item.tipo, 1)">+</button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="cw-cart-remove"
+                  (click)="cart.remover(item.id, item.tipo)"
+                  aria-label="Remover item"
+                >
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            }
+          }
+        </div>
+
+        @if (cart.itens().length > 0) {
+          <div class="cw-cart-drawer-footer">
+            <div class="cw-cart-total-row">
+              <span>{{ i18n.t().carrinho.subtotal }}</span>
+              <strong>{{ formatarMoeda(cart.subtotal()) }}</strong>
+            </div>
+            <button type="button" class="cw-checkout-btn" (click)="finalizarCompraDemo()">
+              {{ i18n.t().carrinho.finalizar }}
+            </button>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+
+  @if (toastMensagem()) {
+    <div class="cw-toast" role="status">
+      <mat-icon>check_circle</mat-icon>
+      <span>{{ toastMensagem() }}</span>
+    </div>
+  }
+
+  <app-login-modal />
+</div>

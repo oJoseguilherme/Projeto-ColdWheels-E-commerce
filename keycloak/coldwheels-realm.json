@@ -9,7 +9,7 @@
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
   "sslRequired": "external",
-  "passwordPolicy": "length(12)",
+  "passwordPolicy": "length(6)",
   "internationalizationEnabled": true,
   "supportedLocales": [
     "pt-BR",
@@ -49,9 +49,9 @@
       "clientAuthenticatorType": "client-secret",
       "secret": "${CW_OIDC_SECRET}",
       "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
+      "directAccessGrantsEnabled": true,
       "implicitFlowEnabled": false,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
       "redirectUris": [
         "http://localhost:8080/auth/login"
       ],
@@ -70,6 +70,19 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-coldwheels-web",
+      "enabled": true,
+      "serviceAccountClientId": "coldwheels-web",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
+      }
+    },
     {
       "username": "admin@coldwheels.local",
       "email": "admin@coldwheels.local",

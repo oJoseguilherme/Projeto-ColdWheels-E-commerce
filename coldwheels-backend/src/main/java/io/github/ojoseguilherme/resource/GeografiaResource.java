@@ -4,7 +4,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import io.github.ojoseguilherme.service.GeografiaService;
-import jakarta.annotation.security.RolesAllowed;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -20,7 +20,7 @@ import jakarta.ws.rs.core.Response;
     name = "Geografia",
     description = "Consultas de Estados e Municípios"
 )
-@RolesAllowed({"ADMIN", "CLIENTE"})
+@PermitAll
 public class GeografiaResource {
 
     @Inject

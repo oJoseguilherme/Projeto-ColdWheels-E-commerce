@@ -1,0 +1,85 @@
+<div class="admin-page">
+  <header class="admin-topbar">
+    <div class="topbar-left">
+      <button mat-icon-button (click)="sidebarService.toggle()" title="Menu">
+        <mat-icon>menu</mat-icon>
+      </button>
+      <div>
+        <h1>Administradores (Keycloak)</h1>
+        <p>Crie e gerencie contas com permissão ADMIN diretamente pela interface ColdWheels.</p>
+      </div>
+    </div>
+    <a routerLink="/admin" class="btn-voltar">Voltar ao painel</a>
+  </header>
+
+  @if (erro()) {
+    <div class="alert alert-erro" role="alert">{{ erro() }}</div>
+  }
+  @if (sucesso()) {
+    <div class="alert alert-sucesso" role="status">{{ sucesso() }}</div>
+  }
+
+  <div class="admin-grid">
+    <section class="card">
+      <h2>Novo Administrador</h2>
+      <form class="admin-form" (ngSubmit)="criarAdmin()">
+        <label>
+          <span>Nome completo</span>
+          <input type="text" name="nome" [(ngModel)]="nome" placeholder="Ex: Maria Silva" required />
+        </label>
+        <label>
+          <span>E-mail</span>
+          <input type="email" name="email" [(ngModel)]="email" placeholder="maria@coldwheels.local" required />
+        </label>
+        <label>
+          <span>Senha inicial (mín. 6 caracteres)</span>
+          <input type="password" name="senha" [(ngModel)]="senha" placeholder="Senha segura" required />
+        </label>
+        <button type="submit" class="btn-primary" [disabled]="salvando()">
+          {{ salvando() ? 'Criando no Keycloak...' : 'Criar Administrador' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Administradores cadastrados</h2>
+        <button type="button" class="btn-refresh" (click)="carregarAdmins()" [disabled]="carregando()">
+          Atualizar
+        </button>
+      </div>
+
+      @if (carregando()) {
+        <p class="muted">Consultando usuários no Keycloak...</p>
+      } @else if (admins().length === 0) {
+        <p class="muted">Nenhum administrador encontrado.</p>
+      } @else {
+        <div class="admin-list">
+          @for (item of admins(); track item.id) {
+            <div class="admin-row">
+              <div class="admin-info">
+                <strong>{{ item.nome }}</strong>
+                <small>{{ item.email }}</small>
+              </div>
+              <div class="admin-actions">
+                <span class="badge" [class.inativo]="!item.enabled">
+                  {{ item.enabled ? 'Ativo' : 'Desativado' }}
+                </span>
+                @if (item.id !== auth.sessao().subject) {
+                  <button type="button" class="btn-sec" (click)="alternarStatus(item)">
+                    {{ item.enabled ? 'Desativar' : 'Ativar' }}
+                  </button>
+                  <button type="button" class="btn-danger" (click)="excluirAdmin(item)">
+                    Excluir
+                  </button>
+                } @else {
+                  <span class="voce-tag">Você</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

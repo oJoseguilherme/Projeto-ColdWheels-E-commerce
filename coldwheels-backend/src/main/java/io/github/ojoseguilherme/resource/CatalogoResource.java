@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import io.github.ojoseguilherme.service.CarrinhoService;
 import io.github.ojoseguilherme.service.PistaService;
-import jakarta.annotation.security.RolesAllowed;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
@@ -13,7 +13,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 @Path("/catalogo")
-@RolesAllowed({"CLIENTE", "ADMIN"})
+@PermitAll
 @Produces(MediaType.APPLICATION_JSON)
 public class CatalogoResource {
     @Inject CarrinhoService carrinhos;

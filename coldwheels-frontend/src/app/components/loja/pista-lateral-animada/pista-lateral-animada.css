@@ -1,0 +1,93 @@
+.cw-page-race-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  overflow: hidden;
+}
+
+.cw-race-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+
+/* Luzes do semáforo estilo Fórmula 1 */
+.cw-f1-light {
+  fill: #334155;
+  transition: fill 0.16s ease, filter 0.16s ease;
+}
+
+.cw-f1-light.light-red {
+  fill: #ef4444;
+  filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.95));
+}
+
+.cw-f1-light.light-green {
+  fill: #22c55e;
+  filter: drop-shadow(0 0 5px rgba(34, 197, 94, 0.95));
+}
+
+.cw-mini-car {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 32px;
+  height: 16px;
+  transform-origin: center center;
+  will-change: transform;
+  filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.22));
+}
+
+/* Confetes sutis na chegada do vencedor */
+.cw-confetti-burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.cw-confetti-piece {
+  position: absolute;
+  width: 6px;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.5);
+}
+
+.cw-confetti-burst.active .cw-confetti-piece {
+  animation: cwConfettiPop 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes cwConfettiPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+    transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), calc(var(--dy) + 18px), 0) rotate(calc(var(--rot) * 1.4)) scale(0.75);
+  }
+}
+
+/* Oculta apenas em telas menores onde não há margem lateral suficiente */
+@media (max-width: 1280px) {
+  .cw-page-race-layer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-page-race-layer {
+    display: none;
+  }
+}

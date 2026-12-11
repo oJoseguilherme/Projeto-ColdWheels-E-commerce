@@ -23,49 +23,55 @@
       <nav class="sidebar-menu">
         <a routerLink="/admin" (click)="sidebarService.fechar()" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-item">
           <mat-icon>speed</mat-icon>
-          <span class="nav-label">VISÃO GERAL</span>
+          <span class="nav-label">{{ i18n.t().admin.visaoGeral }}</span>
           <span class="active-indicator"></span>
         </a>
 
         <a routerLink="/" (click)="sidebarService.fechar()" class="nav-item">
           <mat-icon>storefront</mat-icon>
-          <span class="nav-label">VER LOJA</span>
+          <span class="nav-label">{{ i18n.t().admin.verLoja }}</span>
           <span class="active-indicator"></span>
         </a>
 
       <a routerLink="/produtos" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>toys</mat-icon>
-        <span class="nav-label">PRODUTOS</span>
+        <span class="nav-label">{{ i18n.t().admin.produtos }}</span>
         <span class="active-indicator"></span>
       </a>
 
       <a routerLink="/estoque" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>inventory_2</mat-icon>
-        <span class="nav-label">ESTOQUE</span>
+        <span class="nav-label">{{ i18n.t().admin.estoque }}</span>
         <span class="active-indicator"></span>
       </a>
 
       <a routerLink="/fornecedores" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>factory</mat-icon>
-        <span class="nav-label">FORNECEDORES</span>
+        <span class="nav-label">{{ i18n.t().admin.fornecedores }}</span>
         <span class="active-indicator"></span>
       </a>
 
       <a routerLink="/marcas" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>verified</mat-icon>
-        <span class="nav-label">MARCAS</span>
+        <span class="nav-label">{{ i18n.t().admin.marcas }}</span>
         <span class="active-indicator"></span>
       </a>
 
       <a routerLink="/pedidos" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>local_shipping</mat-icon>
-        <span class="nav-label">PEDIDOS</span>
+        <span class="nav-label">{{ i18n.t().admin.pedidos }}</span>
         <span class="active-indicator"></span>
       </a>
 
       <a routerLink="/clientes" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>group</mat-icon>
-        <span class="nav-label">CLIENTES</span>
+        <span class="nav-label">{{ i18n.t().admin.clientes }}</span>
+        <span class="active-indicator"></span>
+      </a>
+
+      <a routerLink="/administradores/new" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
+        <mat-icon>admin_panel_settings</mat-icon>
+        <span class="nav-label">{{ i18n.t().admin.administradores }}</span>
         <span class="active-indicator"></span>
       </a>
     </nav>
@@ -86,7 +92,7 @@
     @if (!isStoreRoute() && auth.sessao().autenticado) {
       <nav aria-label="Sessão" class="conta-sessao" [class.painel]="auth.admin()">
         <span>{{ auth.sessao().nome || auth.sessao().email }}</span>
-        <a [href]="auth.logoutUrl">Sair</a>
+        <button type="button" (click)="sair()" style="background:none;border:none;color:inherit;font-weight:700;cursor:pointer;">{{ i18n.t().admin.sair }}</button>
       </nav>
     }
     <router-outlet />

@@ -1,14 +1,70 @@
 <main class="conta">
   @switch (modo) {
     @case ('entrada') {
-      <h1>Entrar no ColdWheels</h1>
-      @if (auth.indisponivel()) {
-        <p role="alert">O serviço de acesso está indisponível.</p>
-        <button type="button" (click)="recarregar()">Tentar novamente</button>
-      } @else {
-        <p>Na tela de acesso, entre com seu e-mail ou escolha “Cadastre-se” para criar sua conta.</p>
-        <a class="acao" [href]="auth.loginUrl">Entrar ou criar conta</a>
-      }
+      <section class="auth-card">
+        <div class="auth-brand">
+          <a routerLink="/" class="voltar-loja">← Voltar para a loja</a>
+          <h1>{{ aba() === 'login' ? 'Entrar no ColdWheels' : 'Criar conta ColdWheels' }}</h1>
+          <p>Autenticação segura integrada ao Keycloak na interface ColdWheels.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button type="button" role="tab" [class.active]="aba() === 'login'" (click)="trocarAba('login')">
+            Entrar
+          </button>
+          <button type="button" role="tab" [class.active]="aba() === 'registro'" (click)="trocarAba('registro')">
+            Criar conta
+          </button>
+        </div>
+
+        @if (aba() === 'login') {
+          <form class="auth-form" (ngSubmit)="entrar()">
+            <label>
+              <span>E-mail</span>
+              <input type="email" name="email" [(ngModel)]="email" placeholder="admin@coldwheels.local" autocomplete="email" required />
+            </label>
+            <label>
+              <span>Senha</span>
+              <input type="password" name="senha" [(ngModel)]="senha" placeholder="Sua senha" autocomplete="current-password" required />
+            </label>
+
+            @if (mensagemErro()) {
+              <p class="auth-erro" role="alert">{{ mensagemErro() }}</p>
+            }
+
+            <button type="submit" class="acao" [disabled]="enviando()">
+              {{ enviando() ? 'Entrando...' : 'Entrar' }}
+            </button>
+          </form>
+        } @else {
+          <form class="auth-form" (ngSubmit)="registrar()">
+            <label>
+              <span>Nome completo</span>
+              <input type="text" name="nome" [(ngModel)]="nome" placeholder="Seu nome" autocomplete="name" required />
+            </label>
+            <label>
+              <span>E-mail</span>
+              <input type="email" name="emailReg" [(ngModel)]="email" placeholder="voce@exemplo.com" autocomplete="email" required />
+            </label>
+            <label>
+              <span>Senha (mín. 6 caracteres)</span>
+              <input type="password" name="senhaReg" [(ngModel)]="senha" placeholder="Crie uma senha" autocomplete="new-password" required />
+            </label>
+            <label>
+              <span>Confirmar senha</span>
+              <input type="password" name="confirmarSenha" [(ngModel)]="confirmarSenha" placeholder="Repita a senha" autocomplete="new-password" required />
+            </label>
+
+            @if (mensagemErro()) {
+              <p class="auth-erro" role="alert">{{ mensagemErro() }}</p>
+            }
+
+            <button type="submit" class="acao" [disabled]="enviando()">
+              {{ enviando() ? 'Criando conta...' : 'Criar conta' }}
+            </button>
+          </form>
+        }
+      </section>
     }
     @case ('catalogo') {
       <h1>Catálogo</h1>
@@ -31,9 +87,11 @@
       }
     }
     @default {
-      <h1>Acesso restrito</h1>
-      <p>Sua conta não tem permissão para acessar este recurso.</p>
-      @if (auth.sessao().roles.length) { <a routerLink="/">Voltar ao início</a> }
+      <section class="auth-card">
+        <h1>Acesso restrito</h1>
+        <p>Sua conta não tem permissão para acessar esta área administrativa.</p>
+        <a class="acao" routerLink="/">Voltar para a loja</a>
+      </section>
     }
   }
 </main>

@@ -12,6 +12,10 @@ public class Cliente extends DefaultEntity {
     @Column(name = "keycloak_subject", unique = true, length = 128)
     private String keycloakSubject;
 
+    public String getKeycloakSubject() {
+        return keycloakSubject;
+    }
+
     public void setKeycloakSubject(String subject) {
         this.keycloakSubject = subject;
     }

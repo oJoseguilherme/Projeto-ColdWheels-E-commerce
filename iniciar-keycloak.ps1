@@ -52,7 +52,7 @@ for ($i = 0; $i -lt 90; $i++) {
 if (-not $pronto) { throw 'Keycloak ainda nao respondeu. Consulte docker compose logs keycloak.' }
 Write-Host "Keycloak pronto. A senha de admin@coldwheels.local fica em CW_ADMIN_PASSWORD no arquivo $arquivo."
 if (-not $SomenteDocker) {
-    Remove-Item Env:CW_ADMIN_PASSWORD,Env:CW_KC_ADMIN_PASSWORD
+    Remove-Item Env:CW_ADMIN_PASSWORD
     Push-Location coldwheels-backend
     try {
         & .\mvnw.cmd quarkus:dev
