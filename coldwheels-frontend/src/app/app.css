@@ -6,6 +6,10 @@
   background-color: var(--cw-bg-page);
 }
 
+.app-layout.store-mode {
+  background-color: #f4f7fa;
+}
+
 .page-content {
   flex: 1;
 }

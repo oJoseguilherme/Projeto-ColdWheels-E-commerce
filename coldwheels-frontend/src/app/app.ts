@@ -27,6 +27,7 @@ import { SidebarService } from './services/sidebar.service';
 export class App implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   protected readonly title = signal('coldwheels-frontend');
+  protected readonly isStoreRoute = signal(true);
 
   private readonly document = inject(DOCUMENT);
   private readonly ngZone = inject(NgZone);
@@ -38,7 +39,18 @@ export class App implements OnInit, OnDestroy {
 
   constructor(public sidebarService: SidebarService) {}
 
+  private atualizarModoRota(url: string): void {
+    const pathLimpo = url.split('?')[0].split('#')[0];
+    const ehLoja = pathLimpo === '' || pathLimpo === '/' || pathLimpo.startsWith('/loja');
+    this.isStoreRoute.set(ehLoja);
+    if (ehLoja) {
+      this.sidebarService.fechar();
+    }
+  }
+
   ngOnInit(): void {
+    this.atualizarModoRota(this.router.url);
+
     if (typeof window !== 'undefined') {
       // Estado inicial: no topo da página
       this.document.body.classList.add('header-at-top');
@@ -53,7 +65,8 @@ export class App implements OnInit, OnDestroy {
       // Resetar estado da barra e scroll ao navegar entre rotas
       this.routerSub = this.router.events
         .pipe(filter(event => event instanceof NavigationEnd))
-        .subscribe(() => {
+        .subscribe((event) => {
+          this.atualizarModoRota((event as NavigationEnd).urlAfterRedirects);
           window.scrollTo(0, 0);
           this.lastScrollY = 0;
           const body = this.document.body;

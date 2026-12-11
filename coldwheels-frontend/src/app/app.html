@@ -1,32 +1,37 @@
-<div class="app-layout">
-  
-  @if (auth.admin()) {
-  <!-- Fundo escurecido translúcido (Backdrop com desfoque) -->
-  @if (sidebarService.aberta()) {
-    <div class="sidebar-backdrop" (click)="sidebarService.fechar()"></div>
-  }
+<div class="app-layout" [class.store-mode]="isStoreRoute()">
+  @if (!isStoreRoute() && auth.admin()) {
+    <!-- Fundo escurecido translúcido (Backdrop com desfoque) -->
+    @if (sidebarService.aberta()) {
+      <div class="sidebar-backdrop" (click)="sidebarService.fechar()"></div>
+    }
 
-  <!-- Barra Lateral Retrátil com Identidade Oficial ColdWheels -->
-  <aside class="sidebar-drawer" [class.aberta]="sidebarService.aberta()">
-    
-    <!-- Cabeçalho da Sidebar com Logotipo Oficial ColdWheels -->
-    <div class="sidebar-header">
-      <div class="sidebar-brand" routerLink="/" (click)="sidebarService.fechar()" style="cursor: pointer;" title="ColdWheels Home">
-        <img src="http://localhost:8080/arquivos/assets/coldwheels-sidebar-logo.webp" alt="ColdWheels - Miniaturas & Pistas" class="sidebar-brand-logo-img" />
+    <!-- Barra Lateral Retrátil com Identidade Oficial ColdWheels (Painel Admin) -->
+    <aside class="sidebar-drawer" [class.aberta]="sidebarService.aberta()">
+      
+      <!-- Cabeçalho da Sidebar com Logotipo Oficial ColdWheels -->
+      <div class="sidebar-header">
+        <div class="sidebar-brand" routerLink="/admin" (click)="sidebarService.fechar()" style="cursor: pointer;" title="ColdWheels Admin">
+          <img src="http://localhost:8080/arquivos/assets/coldwheels-sidebar-logo.webp" alt="ColdWheels - Miniaturas & Pistas" class="sidebar-brand-logo-img" />
+        </div>
+
+        <button mat-icon-button (click)="sidebarService.fechar()" class="btn-close" title="Recolher menu lateral">
+          <mat-icon>keyboard_double_arrow_left</mat-icon>
+        </button>
       </div>
 
-      <button mat-icon-button (click)="sidebarService.fechar()" class="btn-close" title="Recolher menu lateral">
-        <mat-icon>keyboard_double_arrow_left</mat-icon>
-      </button>
-    </div>
+      <!-- Navegação Oficial -->
+      <nav class="sidebar-menu">
+        <a routerLink="/admin" (click)="sidebarService.fechar()" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-item">
+          <mat-icon>speed</mat-icon>
+          <span class="nav-label">VISÃO GERAL</span>
+          <span class="active-indicator"></span>
+        </a>
 
-    <!-- Navegação Oficial -->
-    <nav class="sidebar-menu">
-      <a routerLink="/" (click)="sidebarService.fechar()" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-item">
-        <mat-icon>speed</mat-icon>
-        <span class="nav-label">VISÃO GERAL</span>
-        <span class="active-indicator"></span>
-      </a>
+        <a routerLink="/" (click)="sidebarService.fechar()" class="nav-item">
+          <mat-icon>storefront</mat-icon>
+          <span class="nav-label">VER LOJA</span>
+          <span class="active-indicator"></span>
+        </a>
 
       <a routerLink="/produtos" (click)="sidebarService.fechar()" routerLinkActive="active" class="nav-item">
         <mat-icon>toys</mat-icon>
@@ -65,20 +70,20 @@
       </a>
     </nav>
 
-    <!-- Rodapé Oficial com Indicador de Status -->
-    <div class="sidebar-footer">
-      <div class="status-indicator">
-        <span class="live-dot"></span>
-        <span class="status-text">ColdWheels Online</span>
+      <!-- Rodapé Oficial com Indicador de Status -->
+      <div class="sidebar-footer">
+        <div class="status-indicator">
+          <span class="live-dot"></span>
+          <span class="status-text">ColdWheels Online</span>
+        </div>
       </div>
-    </div>
 
-  </aside>
+    </aside>
   }
 
   <!-- Conteúdo Principal da Aplicação -->
   <div class="page-content">
-    @if (auth.sessao().autenticado) {
+    @if (!isStoreRoute() && auth.sessao().autenticado) {
       <nav aria-label="Sessão" class="conta-sessao" [class.painel]="auth.admin()">
         <span>{{ auth.sessao().nome || auth.sessao().email }}</span>
         <a [href]="auth.logoutUrl">Sair</a>

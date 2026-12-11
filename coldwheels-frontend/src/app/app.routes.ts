@@ -13,6 +13,7 @@ import { ClienteForm } from './components/clientes/cliente-form/cliente-form';
 import { clienteResolver } from './resolvers/cliente-resolver';
 
 import { Home } from './components/home/home';
+import { StoreHomeComponent } from './components/loja/store-home/store-home';
 import { Produtos } from './components/produtos/produtos';
 import { Estoque } from './components/estoque/estoque';
 import { FornecedoresComponent } from './components/fornecedores/fornecedores';
@@ -25,7 +26,8 @@ import { Conta } from './auth/conta';
 
 const admin: Routes = [
 
-  { path: '', component: Home, title: 'ColdWheels Admin' },
+  { path: '', component: StoreHomeComponent, title: 'ColdWheels — Miniaturas & Pistas | Ofertas 12/12' },
+  { path: 'admin', component: Home, title: 'ColdWheels Admin' },
   { path: 'produtos', component: Produtos, title: 'Gerenciar Produtos - ColdWheels' },
   { path: 'estoque', component: Estoque, title: 'Controle de Estoque - ColdWheels' },
   { path: 'fornecedores', component: FornecedoresComponent, title: 'Fornecedores Homologados - ColdWheels' },
