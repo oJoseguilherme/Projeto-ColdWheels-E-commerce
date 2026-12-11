@@ -12,6 +12,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -45,6 +46,15 @@ public class KeycloakAdminService {
     @ConfigProperty(name = "coldwheels.keycloak.admin-password", defaultValue = "")
     String keycloakAdminPassword;
 
+    @ConfigProperty(name = "coldwheels.frontend", defaultValue = "http://localhost:4200")
+    String frontendUrl;
+
+    @ConfigProperty(name = "coldwheels.google.client-id")
+    Optional<String> googleClientId;
+
+    @ConfigProperty(name = "coldwheels.google.client-secret")
+    Optional<String> googleClientSecret;
+
     @Inject
     ObjectMapper objectMapper;
 
@@ -60,6 +70,146 @@ public class KeycloakAdminService {
             String email,
             boolean enabled,
             List<String> roles) {}
+
+    public boolean googleConfigurado() {
+        return googleClientId.map(s -> !s.isBlank()).orElse(false)
+                && googleClientSecret.map(s -> !s.isBlank()).orElse(false);
+    }
+
+    public String montarUrlLoginGoogle(String codeChallenge, String state, String redirectUri) {
+        if (!googleConfigurado()) {
+            throw erro(503, "Login com Google ainda não configurado. Informe CW_GOOGLE_CLIENT_ID e CW_GOOGLE_CLIENT_SECRET em keycloak-dev.env.");
+        }
+        String redirectLimpo = validarRedirectUri(redirectUri);
+        if (codeChallenge == null || codeChallenge.isBlank() || state == null || state.isBlank()) {
+            throw erro(400, "Parâmetros PKCE obrigatórios.");
+        }
+
+        sincronizarGoogleIdpNoKeycloak(redirectLimpo);
+
+        return baseLimpa() + "/realms/" + realm + "/protocol/openid-connect/auth"
+                + "?client_id=" + urlEncode(clientId)
+                + "&response_type=code"
+                + "&scope=" + urlEncode("openid profile email")
+                + "&redirect_uri=" + urlEncode(redirectLimpo)
+                + "&kc_idp_hint=google"
+                + "&code_challenge=" + urlEncode(codeChallenge.trim())
+                + "&code_challenge_method=S256"
+                + "&state=" + urlEncode(state.trim());
+    }
+
+    public TokenPayload trocarCodigoAutorizacao(String code, String codeVerifier, String redirectUri) {
+        if (code == null || code.isBlank() || codeVerifier == null || codeVerifier.isBlank()) {
+            throw erro(400, "Código de autorização e verificador PKCE são obrigatórios.");
+        }
+        String redirectLimpo = validarRedirectUri(redirectUri);
+
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("grant_type", "authorization_code");
+        form.put("client_id", clientId);
+        form.put("client_secret", clientSecret);
+        form.put("code", code.trim());
+        form.put("code_verifier", codeVerifier.trim());
+        form.put("redirect_uri", redirectLimpo);
+
+        HttpResponse<String> resp = postForm(tokenEndpoint(), form);
+        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            throw erro(401, extrairMensagemKeycloak(resp.body(), "Não foi possível concluir o login com o Google."));
+        }
+        return parseToken(resp.body());
+    }
+
+    private String validarRedirectUri(String redirectUri) {
+        String baseFront = frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
+        String esperado = baseFront + "/auth/callback";
+        if (redirectUri == null || redirectUri.isBlank()) {
+            return esperado;
+        }
+        String limpo = redirectUri.trim();
+        if (!limpo.equals(esperado) && !limpo.equals("http://localhost:4200/auth/callback")) {
+            throw erro(400, "URI de redirecionamento não permitida.");
+        }
+        return limpo;
+    }
+
+    private void sincronizarGoogleIdpNoKeycloak(String redirectUri) {
+        try {
+            String adminToken = obterTokenMasterAdmin();
+            if (adminToken == null) return;
+
+            // 1. Garante que o Identity Provider "google" existe/está atualizado no realm
+            Map<String, Object> idpPayload = new LinkedHashMap<>();
+            idpPayload.put("alias", "google");
+            idpPayload.put("displayName", "Google");
+            idpPayload.put("providerId", "google");
+            idpPayload.put("enabled", true);
+            idpPayload.put("trustEmail", true);
+            idpPayload.put("storeToken", false);
+            idpPayload.put("firstBrokerLoginFlowAlias", "first broker login");
+            Map<String, String> cfg = new LinkedHashMap<>();
+            cfg.put("clientId", googleClientId.orElse("").trim());
+            cfg.put("clientSecret", googleClientSecret.orElse("").trim());
+            cfg.put("defaultScope", "openid profile email");
+            cfg.put("syncMode", "FORCE");
+            idpPayload.put("config", cfg);
+
+            HttpResponse<String> getIdp = executar(HttpRequest.newBuilder()
+                    .uri(URI.create(adminBase() + "/identity-provider/instances/google"))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Authorization", "Bearer " + adminToken)
+                    .GET()
+                    .build());
+
+            if (getIdp.statusCode() == 404) {
+                sendJson("POST", adminBase() + "/identity-provider/instances", adminToken, idpPayload);
+            } else if (getIdp.statusCode() >= 200 && getIdp.statusCode() < 300) {
+                sendJson("PUT", adminBase() + "/identity-provider/instances/google", adminToken, idpPayload);
+            }
+
+            // 2. Garante que redirectUri do Angular está liberada no client coldwheels-web
+            HttpResponse<String> getClient = executar(HttpRequest.newBuilder()
+                    .uri(URI.create(adminBase() + "/clients?clientId=" + urlEncode(clientId)))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Authorization", "Bearer " + adminToken)
+                    .GET()
+                    .build());
+
+            if (getClient.statusCode() >= 200 && getClient.statusCode() < 300) {
+                JsonNode arr = objectMapper.readTree(getClient.body());
+                if (arr.isArray() && !arr.isEmpty()) {
+                    JsonNode cli = arr.get(0);
+                    String internalId = cli.path("id").asText("");
+                    List<String> uris = new ArrayList<>();
+                    cli.path("redirectUris").forEach(u -> uris.add(u.asText()));
+                    if (!internalId.isBlank() && !uris.contains(redirectUri)) {
+                        uris.add(redirectUri);
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> cliMap = objectMapper.convertValue(cli, Map.class);
+                        cliMap.put("redirectUris", uris);
+                        sendJson("PUT", adminBase() + "/clients/" + internalId, adminToken, cliMap);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Se falhar a sincronização automática, segue com a configuração já existente no realm
+        }
+    }
+
+    private String obterTokenMasterAdmin() {
+        if (keycloakAdminPassword == null || keycloakAdminPassword.isBlank()) {
+            return null;
+        }
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("grant_type", "password");
+        form.put("client_id", "admin-cli");
+        form.put("username", keycloakAdminUsername);
+        form.put("password", keycloakAdminPassword);
+        HttpResponse<String> resp = postForm(baseLimpa() + "/realms/master/protocol/openid-connect/token", form);
+        if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+            return parseToken(resp.body()).accessToken();
+        }
+        return null;
+    }
 
     public TokenPayload autenticar(String email, String senha) {
         Map<String, String> form = new LinkedHashMap<>();

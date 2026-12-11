@@ -87,9 +87,11 @@ export class StoreCatalogPageComponent implements OnInit, OnDestroy {
   readonly termoBusca = signal('');
   readonly carrinhoAberto = signal(false);
   readonly toastMensagem = signal<string | null>(null);
+  readonly ultimoAdicionadoKey = signal<string | null>(null);
   readonly itensCatalogo = signal<CatalogoItem[]>([]);
 
   private toastTimer?: ReturnType<typeof setTimeout>;
+  private adicionadoTimer?: ReturnType<typeof setTimeout>;
   private routeDataSub?: { unsubscribe(): void };
 
   readonly heroWord = computed(() => (this.tipo() === 'carros' ? 'RACE OUT' : 'TOP SPEED'));
@@ -221,7 +223,7 @@ export class StoreCatalogPageComponent implements OnInit, OnDestroy {
     const precoOriginal = Number((precoBase / (1 - desconto / 100)).toFixed(2));
     const foto =
       this.carrinhoFotoService.getFotoPrincipal(c) ||
-      'http://localhost:8080/arquivos/assets/carrinhos/ferrari-testarossa/frente.webp';
+      '/api/arquivos/assets/carrinhos/ferrari-testarossa/frente.webp';
 
     return {
       id: c.id,
@@ -247,7 +249,7 @@ export class StoreCatalogPageComponent implements OnInit, OnDestroy {
     const precoOriginal = Number((precoBase / (1 - desconto / 100)).toFixed(2));
     const foto =
       this.pistaFotoService.getFotoPrincipal(p) ||
-      'http://localhost:8080/arquivos/assets/pistas/campeonato-loop/principal.webp';
+      '/api/arquivos/assets/pistas/campeonato-loop/principal.webp';
 
     return {
       id: p.id,
@@ -319,8 +321,18 @@ export class StoreCatalogPageComponent implements OnInit, OnDestroy {
         imagemUrl: produto.imagemUrl,
         subtitulo: produto.subtitulo
       });
-      this.mostrarToast(`"${produto.nome}" ${this.i18n.t().toasts.adicionado}`);
+      this.sinalizarAdicionadoNoCard(`${produto.tipo}-${produto.id}`);
     });
+  }
+
+  private sinalizarAdicionadoNoCard(chave: string): void {
+    this.ultimoAdicionadoKey.set(chave);
+    if (this.adicionadoTimer) clearTimeout(this.adicionadoTimer);
+    this.adicionadoTimer = setTimeout(() => {
+      if (this.ultimoAdicionadoKey() === chave) {
+        this.ultimoAdicionadoKey.set(null);
+      }
+    }, 1800);
   }
 
   abrirCarrinho(): void {
@@ -333,8 +345,8 @@ export class StoreCatalogPageComponent implements OnInit, OnDestroy {
 
   finalizarCompraDemo(): void {
     this.auth.exigirLogin(this.i18n.t().toasts.exigirLogin, () => {
-      this.mostrarToast(this.i18n.t().toasts.pedidoEncaminhado);
       this.carrinhoAberto.set(false);
+      void this.router.navigate(['/loja/checkout']);
     });
   }
 

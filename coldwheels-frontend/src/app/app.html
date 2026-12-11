@@ -11,7 +11,7 @@
       <!-- Cabeçalho da Sidebar com Logotipo Oficial ColdWheels -->
       <div class="sidebar-header">
         <div class="sidebar-brand" routerLink="/admin" (click)="sidebarService.fechar()" style="cursor: pointer;" title="ColdWheels Admin">
-          <img src="http://localhost:8080/arquivos/assets/coldwheels-sidebar-logo.webp" alt="ColdWheels - Miniaturas & Pistas" class="sidebar-brand-logo-img" />
+          <img src="/api/arquivos/assets/coldwheels-sidebar-logo.webp" alt="ColdWheels - Miniaturas & Pistas" class="sidebar-brand-logo-img" />
         </div>
 
         <button mat-icon-button (click)="sidebarService.fechar()" class="btn-close" title="Recolher menu lateral">
@@ -98,4 +98,5 @@
     <router-outlet />
   </div>
 
+  <app-store-global-ui />
 </div>

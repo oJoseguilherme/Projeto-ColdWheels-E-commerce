@@ -26,6 +26,7 @@ import io.github.ojoseguilherme.repository.PistaRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.ForbiddenException;
 
 @ApplicationScoped
 public class PedidoServiceImpl implements PedidoService {
@@ -41,6 +42,9 @@ public class PedidoServiceImpl implements PedidoService {
 
     @Inject
     PistaRepository pistaRepository;
+
+    @Inject
+    RastreamentoEntregaService rastreamentoEntregaService;
 
     @Override
     @Transactional
@@ -132,15 +136,111 @@ public class PedidoServiceImpl implements PedidoService {
         Pedido pedido = pedidoRepository.findByIdOptional(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado com id: " + id));
 
-        pedido.setStatus(dto.status().toUpperCase());
+        String novoStatus = dto.status().toUpperCase();
+        pedido.setStatus(novoStatus);
+        if ("ENTREGUE".equals(novoStatus)) {
+            rastreamentoEntregaService.encerrarSeExistir(id, "CONCLUIDO");
+        } else if ("CANCELADO".equals(novoStatus)) {
+            rastreamentoEntregaService.encerrarSeExistir(id, "REVOGADO");
+        }
+        return toResponseDTO(pedido);
+    }
+
+    @Override
+    @Transactional
+    public List<PedidoResponseDTO> listarDoCliente(String keycloakSubject) {
+        if (keycloakSubject == null || keycloakSubject.isBlank()) {
+            return List.of();
+        }
+        return pedidoRepository
+                .list("select p from Pedido p left join p.cliente c where c.keycloakSubject = ?1 or p.keycloakSubject = ?1 order by p.dataPedido desc", keycloakSubject)
+                .stream()
+                .map(this::toResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public PedidoResponseDTO criarParaUsuario(
+            String keycloakSubject,
+            String nomeToken,
+            String emailToken,
+            PedidoRequestDTO dto) {
+        if (keycloakSubject == null || keycloakSubject.isBlank()) {
+            throw new BusinessValidationException("Usuário não autenticado.");
+        }
+
+        Cliente cliente = clienteRepository.find("keycloakSubject", keycloakSubject).firstResultOptional().orElse(null);
+
+        Pedido pedido = new Pedido();
+        String numero = "CW-" + (1000 + pedidoRepository.count() + 1) + "-" + (System.currentTimeMillis() % 1000);
+        pedido.setNumeroPedido(numero);
+        pedido.setCliente(cliente);
+        pedido.setKeycloakSubject(keycloakSubject);
+        pedido.setNomeComprador(nomeToken);
+        pedido.setEmailComprador(emailToken);
+
+        String statusReq = dto.status() != null ? dto.status().toUpperCase() : "PENDENTE";
+        if (!"PENDENTE".equals(statusReq) && !"PAGO".equals(statusReq)) {
+            statusReq = "PENDENTE";
+        }
+        pedido.setStatus(statusReq);
+        pedido.setDataPedido(LocalDateTime.now());
+
+        if (dto.itens() != null) {
+            for (ItemPedidoRequestDTO itemDto : dto.itens()) {
+                ItemPedido item = new ItemPedido();
+                item.setQuantidade(itemDto.quantidade());
+                item.setPrecoUnitario(itemDto.precoUnitario());
+
+                if ("CARRINHO".equalsIgnoreCase(itemDto.tipoProduto())) {
+                    Carrinho c = carrinhoRepository.findByIdOptional(itemDto.idProduto())
+                            .orElseThrow(() -> new ResourceNotFoundException("Carrinho não encontrado com id: " + itemDto.idProduto()));
+                    item.setCarrinho(c);
+                } else if ("PISTA".equalsIgnoreCase(itemDto.tipoProduto())) {
+                    Pista p = pistaRepository.findByIdOptional(itemDto.idProduto())
+                            .orElseThrow(() -> new ResourceNotFoundException("Pista não encontrada com id: " + itemDto.idProduto()));
+                    item.setPista(p);
+                } else {
+                    throw new BusinessValidationException("Tipo de produto inválido no item: " + itemDto.tipoProduto());
+                }
+
+                pedido.adicionarItem(item);
+            }
+        }
+
+        pedidoRepository.persist(pedido);
+        return toResponseDTO(pedido);
+    }
+
+    @Override
+    @Transactional
+    public PedidoResponseDTO buscarPorIdParaUsuario(Long id, String keycloakSubject, boolean isAdmin) {
+        Pedido pedido = pedidoRepository.findByIdOptional(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado com id: " + id));
+        if (!isAdmin) {
+            boolean donoDireto = keycloakSubject != null && keycloakSubject.equals(pedido.getKeycloakSubject());
+            boolean donoCliente = keycloakSubject != null
+                    && pedido.getCliente() != null
+                    && keycloakSubject.equals(pedido.getCliente().getKeycloakSubject());
+            if (!donoDireto && !donoCliente) {
+                throw new ForbiddenException("Você não tem permissão para acessar este pedido.");
+            }
+        }
         return toResponseDTO(pedido);
     }
 
     private PedidoResponseDTO toResponseDTO(Pedido pedido) {
         String nomeCliente = (pedido.getCliente() != null && pedido.getCliente().getPessoa() != null)
-                ? pedido.getCliente().getPessoa().getNome() : "Cliente ColdWheels";
+                ? pedido.getCliente().getPessoa().getNome()
+                : (pedido.getNomeComprador() != null && !pedido.getNomeComprador().isBlank()
+                        ? pedido.getNomeComprador()
+                        : "Cliente ColdWheels");
         String emailCliente = (pedido.getCliente() != null && pedido.getCliente().getPessoa() != null)
-                ? pedido.getCliente().getPessoa().getEmail() : "contato@coldwheels.com";
+                ? pedido.getCliente().getPessoa().getEmail()
+                : (pedido.getEmailComprador() != null && !pedido.getEmailComprador().isBlank()
+                        ? pedido.getEmailComprador()
+                        : "contato@coldwheels.com");
 
         int itensTotais = 0;
         BigDecimal quantiaTotal = BigDecimal.ZERO;

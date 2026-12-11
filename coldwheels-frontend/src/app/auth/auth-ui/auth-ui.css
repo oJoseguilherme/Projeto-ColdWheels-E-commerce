@@ -119,12 +119,14 @@ input[type='password']::-ms-clear {
   text-align: center;
 }
 
-.auth-ui-brand {
-  font-family: var(--cw-font-brand, 'Heavy Heap', Impact, sans-serif);
-  font-size: 1.1rem;
-  letter-spacing: 0.08em;
-  color: var(--auth-primary);
-  margin-bottom: 0.25rem;
+.auth-ui-logo {
+  display: block;
+  height: 76px;
+  max-width: 240px;
+  width: auto;
+  object-fit: contain;
+  margin-bottom: 0.4rem;
+  filter: drop-shadow(0 6px 18px rgba(140, 218, 255, 0.25));
 }
 
 .auth-ui-header h1 {
@@ -289,33 +291,85 @@ input[type='password']::-ms-clear {
   color: var(--auth-primary);
 }
 
-/* Coluna direita: Painel visual + Typewriter */
+/* Coluna direita: Cabana na neve + Nevasca forte + Typewriter */
 .auth-ui-right {
   display: none;
   position: relative;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, #1d3557 0%, #0d1624 72%, #070d17 100%);
+  background: #e6e8e3;
   border-left: 1px solid var(--auth-border);
 }
 
 .auth-ui-bg {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
+  background-color: #e6e8e3;
+  background-size: min(74%, 520px);
+  background-position: center 44%;
   background-repeat: no-repeat;
-  transition: background-image 0.5s ease-in-out;
-  transform: scale(1.02);
+  transition: filter 0.45s ease, transform 0.45s ease;
+}
+
+.auth-ui-right.blizzard .auth-ui-bg {
+  filter: contrast(0.95) brightness(1.03);
+}
+
+.auth-ui-blizzard-mist {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.28), rgba(219, 234, 254, 0.36) 70%);
+  transition: opacity 0.5s ease;
+}
+
+.auth-ui-right.blizzard .auth-ui-blizzard-mist {
+  opacity: 1;
+}
+
+.auth-ui-snow-layer {
+  position: absolute;
+  inset: -40px -90px 0 -90px;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.auth-ui-flake {
+  position: absolute;
+  top: -18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #f0f9ff 68%, rgba(186, 230, 253, 0.75) 100%);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  box-shadow: 0 0 9px rgba(255, 255, 255, 0.98), 0 1px 5px rgba(30, 64, 105, 0.42);
+  will-change: transform;
+  animation-name: authSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes authSnowFall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: translate3d(calc(var(--flake-drift, 28px) * 0.6), 52vh, 0);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 28px), 108vh, 0);
+  }
 }
 
 .auth-ui-overlay {
   position: absolute;
   inset: 0;
+  z-index: 5;
   background: linear-gradient(
     180deg,
-    rgba(11, 18, 32, 0.22) 0%,
-    rgba(11, 18, 32, 0.38) 55%,
-    rgba(11, 18, 32, 0.92) 100%
+    rgba(11, 18, 32, 0.04) 0%,
+    rgba(11, 18, 32, 0.08) 58%,
+    rgba(11, 18, 32, 0.88) 100%
   );
 }
 
@@ -323,8 +377,9 @@ input[type='password']::-ms-clear {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 120px;
-  background: linear-gradient(to top, var(--auth-bg), transparent);
+  z-index: 6;
+  height: 150px;
+  background: linear-gradient(to top, var(--auth-bg) 12%, transparent);
 }
 
 .auth-ui-quote-wrap {
@@ -392,4 +447,110 @@ input[type='password']::-ms-clear {
   .auth-ui-right {
     display: block;
   }
+}
+
+.auth-ui-divider {
+  position: relative;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--auth-muted);
+  margin: 0.15rem 0;
+}
+.auth-ui-divider::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  border-top: 1px solid var(--auth-border);
+}
+.auth-ui-divider span {
+  position: relative;
+  z-index: 1;
+  background: var(--auth-bg);
+  padding: 0 0.75rem;
+}
+
+.auth-ui-google-btn {
+  height: 2.7rem;
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--auth-border);
+  background: var(--auth-surface);
+  color: var(--auth-fg);
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.auth-ui-google-btn:hover:not(:disabled) {
+  background: #17253d;
+  border-color: rgba(140, 218, 255, 0.42);
+}
+
+.auth-ui-google-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-ui-google-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+}
+
+.auth-ui-hint {
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+.auth-ui-hint.err { color: #fca5a5; }
+.auth-ui-hint.ok { color: #6ee7b7; }
+
+.auth-ui-strength {
+  margin-top: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(17, 27, 46, 0.75);
+  border: 1px solid var(--auth-border);
+  display: grid;
+  gap: 0.4rem;
+}
+.auth-ui-strength-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+.auth-ui-strength-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.auth-ui-strength-bar span.weak { background: #f87171; }
+.auth-ui-strength-bar span.medium { background: #fbbf24; }
+.auth-ui-strength-bar span.strong { background: #34d399; }
+
+.auth-ui-strength-label { font-size: 0.75rem; font-weight: 600; }
+.auth-ui-strength-label.weak { color: #fca5a5; }
+.auth-ui-strength-label.medium { color: #fde68a; }
+.auth-ui-strength-label.strong { color: #6ee7b7; }
+
+.auth-ui-reqs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 0.6rem;
+  font-size: 0.74rem;
+  color: var(--auth-muted);
+}
+.auth-ui-reqs li.ok {
+  color: #6ee7b7;
+  font-weight: 600;
 }

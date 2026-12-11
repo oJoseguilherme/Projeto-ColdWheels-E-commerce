@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../services/auth.service';
 import { CartService } from '../../../services/cart.service';
 import { I18nService, IdiomaOpcao } from '../../../services/i18n.service';
+import { ProdutoLoja, StoreConsumerService } from '../../../services/store-consumer.service';
 
 @Component({
   selector: 'app-store-header',
@@ -35,6 +36,7 @@ export class StoreHeaderComponent implements AfterViewInit {
   readonly auth = inject(AuthService);
   readonly cart = inject(CartService);
   readonly i18n = inject(I18nService);
+  readonly consumer = inject(StoreConsumerService);
 
   @ViewChild('langTrigger') langTriggerRef?: ElementRef<HTMLButtonElement>;
   @ViewChild('langMenu') langMenuRef?: ElementRef<HTMLDivElement>;
@@ -47,6 +49,9 @@ export class StoreHeaderComponent implements AfterViewInit {
   @Output() abrirCarrinho = new EventEmitter<void>();
 
   readonly menuIdiomaAberto = signal(false);
+  readonly menuContaAberto = signal(false);
+  readonly menuMobileAberto = signal(false);
+  readonly sugestoesAbertas = signal(false);
   readonly abaAtiva = signal<string>('');
   readonly lampLeft = signal<number>(0);
   readonly lampWidth = signal<number>(0);
@@ -65,6 +70,7 @@ export class StoreHeaderComponent implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
+    this.consumer.carregarCatalogo().subscribe();
     this.configurarFallbackFocusgroup();
     this.sincronizarAbaComRota();
     requestAnimationFrame(() => this.atualizarPosicaoLamp(this.abaAtiva()));
@@ -76,6 +82,8 @@ export class StoreHeaderComponent implements AfterViewInit {
       this.abaAtiva.set('miniaturas');
     } else if (path.startsWith('/loja/pistas')) {
       this.abaAtiva.set('pistas');
+    } else if (path.startsWith('/minha-colecao')) {
+      this.abaAtiva.set('minha-colecao');
     }
   }
 
@@ -223,12 +231,35 @@ export class StoreHeaderComponent implements AfterViewInit {
     }
   }
 
+  sugestoesBusca(): ProdutoLoja[] {
+    const q = this.termoBusca.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return this.consumer
+      .produtos()
+      .filter((p) => `${p.nome} ${p.categoriaNome} ${p.marca}`.toLowerCase().includes(q))
+      .slice(0, 5);
+  }
+
   onBuscar(): void {
     this.termoBuscaChange.emit(this.termoBusca);
+    this.sugestoesAbertas.set(this.termoBusca.trim().length >= 2);
+  }
+
+  onSubmitBusca(): void {
+    this.sugestoesAbertas.set(false);
+    const q = this.termoBusca.trim();
+    this.termoBuscaChange.emit(q);
+    void this.router.navigate(['/loja/busca'], { queryParams: q ? { q } : {} });
+  }
+
+  abrirSugestao(p: ProdutoLoja): void {
+    this.sugestoesAbertas.set(false);
+    void this.router.navigate(['/loja/produto', p.tipoSlug, p.id]);
   }
 
   limparBusca(): void {
     this.termoBusca = '';
+    this.sugestoesAbertas.set(false);
     this.termoBuscaChange.emit('');
   }
 
@@ -249,6 +280,10 @@ export class StoreHeaderComponent implements AfterViewInit {
     this.abaAtiva.set(secao);
     this.atualizarPosicaoLamp(secao);
 
+    if (secao === 'minha-colecao') {
+      void this.router.navigate(['/minha-colecao']);
+      return;
+    }
     if (secao === 'miniaturas') {
       this.router.navigate(['/loja/carros']);
       return;
@@ -269,6 +304,10 @@ export class StoreHeaderComponent implements AfterViewInit {
 
   onEntrarClick(): void {
     this.auth.abrirModalLogin();
+  }
+
+  onAbrirCarrinho(): void {
+    void this.router.navigate(['/loja/carrinho']);
   }
 
   onSairClick(): void {

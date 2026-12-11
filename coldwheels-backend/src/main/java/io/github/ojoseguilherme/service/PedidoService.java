@@ -15,4 +15,10 @@ public interface PedidoService {
     PedidoResponseDTO criar(PedidoRequestDTO dto);
 
     PedidoResponseDTO atualizarStatus(Long id, StatusPedidoRequestDTO dto);
+
+    List<PedidoResponseDTO> listarDoCliente(String keycloakSubject);
+
+    PedidoResponseDTO criarParaUsuario(String keycloakSubject, String nomeToken, String emailToken, PedidoRequestDTO dto);
+
+    PedidoResponseDTO buscarPorIdParaUsuario(Long id, String keycloakSubject, boolean isAdmin);
 }

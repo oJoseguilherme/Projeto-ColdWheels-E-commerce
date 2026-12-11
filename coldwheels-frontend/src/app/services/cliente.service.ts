@@ -13,7 +13,7 @@ import {
 })
 export class ClienteService {
 
-  private readonly apiUrl = 'http://localhost:8080/clientes';
+  private readonly apiUrl = '/api/clientes';
 
   constructor(private readonly http: HttpClient) {}
 

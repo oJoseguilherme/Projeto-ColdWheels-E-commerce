@@ -18,12 +18,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
@@ -53,11 +55,22 @@ public class AuthResource {
     public record RegistroRequest(
             @NotBlank(message = "Informe seu nome.") String nome,
             @NotBlank(message = "Informe seu e-mail.") @Email(message = "E-mail inválido.") String email,
-            @NotBlank(message = "Informe uma senha.") @Size(min = 6, message = "A senha deve ter pelo menos 6 caracteres.") String senha) {}
+            @NotBlank(message = "Informe uma senha.")
+            @Size(min = 8, message = "A senha deve ter pelo menos 8 caracteres.")
+            @Pattern(
+                regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
+                message = "A senha deve conter pelo menos 1 letra maiúscula, 1 minúscula e 1 número."
+            )
+            String senha) {}
 
     public record RefreshRequest(@NotBlank(message = "Refresh token obrigatório.") String refreshToken) {}
 
     public record LogoutRequest(String refreshToken) {}
+
+    public record GoogleCallbackRequest(
+            @NotBlank(message = "Código de autorização obrigatório.") String code,
+            @NotBlank(message = "Verificador PKCE obrigatório.") String codeVerifier,
+            String redirectUri) {}
 
     public record AuthResponse(
             String accessToken,
@@ -71,6 +84,31 @@ public class AuthResource {
     @Transactional
     public Response login(@Valid @NotNull LoginRequest req) {
         var tokens = keycloak.autenticar(req.email(), req.senha());
+        var sessao = montarSessao(tokens.accessToken());
+        return Response.ok(new AuthResponse(
+                tokens.accessToken(),
+                tokens.refreshToken(),
+                tokens.expiresIn(),
+                sessao)).build();
+    }
+
+    @GET
+    @Path("/google/url")
+    @PermitAll
+    public Response googleUrl(
+            @QueryParam("codeChallenge") String codeChallenge,
+            @QueryParam("state") String state,
+            @QueryParam("redirectUri") String redirectUri) {
+        String url = keycloak.montarUrlLoginGoogle(codeChallenge, state, redirectUri);
+        return Response.ok(Map.of("url", url, "configurado", true)).build();
+    }
+
+    @POST
+    @Path("/google/callback")
+    @PermitAll
+    @Transactional
+    public Response googleCallback(@Valid @NotNull GoogleCallbackRequest req) {
+        var tokens = keycloak.trocarCodigoAutorizacao(req.code(), req.codeVerifier(), req.redirectUri());
         var sessao = montarSessao(tokens.accessToken());
         return Response.ok(new AuthResponse(
                 tokens.accessToken(),

@@ -2,9 +2,18 @@
   <div class="cw-header-inner">
     <!-- Linha principal: logo + módulo acoplado (busca + navegação) + ações (login, carrinho, idioma) -->
     <div class="cw-header-top">
+      <button
+        type="button"
+        class="cw-mobile-menu-btn"
+        (click)="menuMobileAberto.set(!menuMobileAberto())"
+        aria-label="Abrir menu de navegação"
+      >
+        <mat-icon>{{ menuMobileAberto() ? 'close' : 'menu' }}</mat-icon>
+      </button>
+
       <a routerLink="/" class="cw-logo-link" (click)="onLogoClick($event)" title="ColdWheels - Loja Oficial">
         <img
-          src="http://localhost:8080/arquivos/assets/coldwheels-sidebar-logo.webp"
+          src="/api/arquivos/assets/coldwheels-sidebar-logo.webp"
           alt="ColdWheels - Miniaturas & Pistas"
           class="cw-logo-img"
           onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
@@ -13,7 +22,7 @@
       </a>
 
       <div class="cw-search-dock">
-        <form class="cw-search-box" (ngSubmit)="onBuscar()">
+        <form class="cw-search-box" (ngSubmit)="onSubmitBusca()">
           <div class="cw-search-field">
             <input
               id="cw-store-search"
@@ -21,6 +30,7 @@
               name="busca"
               [(ngModel)]="termoBusca"
               (ngModelChange)="onBuscar()"
+              (focus)="sugestoesAbertas.set(termoBusca.trim().length >= 2)"
               placeholder=" "
               autocomplete="off"
             />
@@ -36,6 +46,23 @@
           <button type="submit" class="cw-search-btn" aria-label="Pesquisar">
             <mat-icon>search</mat-icon>
           </button>
+
+          @if (sugestoesAbertas() && sugestoesBusca().length > 0) {
+            <div class="cw-search-suggestions" role="listbox">
+              @for (sug of sugestoesBusca(); track sug.tipoSlug + '-' + sug.id) {
+                <button type="button" class="cw-sug-item" (click)="abrirSugestao(sug)">
+                  <img [src]="sug.imagemUrl" [alt]="sug.nome" />
+                  <div>
+                    <strong>{{ sug.nome }}</strong>
+                    <small>{{ sug.categoriaNome }}</small>
+                  </div>
+                </button>
+              }
+              <button type="button" class="cw-sug-all" (click)="onSubmitBusca()">
+                Ver todos os resultados para "{{ termoBusca }}"
+              </button>
+            </div>
+          }
         </form>
 
         <nav class="cw-nav-links" aria-label="Navegação principal da loja">
@@ -61,15 +88,6 @@
           </a>
           <a
             #navLinkEl
-            data-tab="minha-colecao"
-            href="#minha-colecao"
-            [class.cw-nav-active]="abaAtiva() === 'minha-colecao'"
-            (click)="irParaSecao('minha-colecao', $event)"
-          >
-            {{ i18n.t().header.minhaColecao }}
-          </a>
-          <a
-            #navLinkEl
             data-tab="miniaturas"
             href="#miniaturas"
             [class.cw-nav-active]="abaAtiva() === 'miniaturas'"
@@ -86,30 +104,55 @@
           >
             {{ i18n.t().header.pistas }}
           </a>
+          <a
+            #navLinkEl
+            data-tab="minha-colecao"
+            routerLink="/minha-colecao"
+            [class.cw-nav-active]="abaAtiva() === 'minha-colecao'"
+            (click)="irParaSecao('minha-colecao', $event)"
+          >
+            {{ i18n.t().header.minhaColecao }}
+          </a>
         </nav>
       </div>
 
       <div class="cw-user-actions">
-        @if (auth.autenticado()) {
-          <div class="cw-user-logged">
-            <span class="cw-avatar">{{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }}</span>
-            <span class="cw-user-name">{{ auth.usuarioAtual()?.nome }}</span>
-            <button type="button" class="cw-logout-btn" (click)="onSairClick()" [title]="i18n.t().header.sair">
-              {{ i18n.t().header.sair }}
+        <div class="cw-account-wrap">
+          @if (auth.autenticado()) {
+            <button type="button" class="cw-user-logged" (click)="menuContaAberto.set(!menuContaAberto())">
+              <span class="cw-avatar">{{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }}</span>
+              <span class="cw-user-name">{{ auth.usuarioAtual()?.nome }}</span>
+              <mat-icon style="font-size:18px;width:18px;height:18px;">expand_more</mat-icon>
             </button>
-          </div>
-        } @else {
-          <button type="button" class="cw-login-btn" (click)="onEntrarClick()">
-            <mat-icon>person_outline</mat-icon>
-            <span>{{ i18n.t().header.entrarCadastrar }}</span>
-          </button>
-        }
+          } @else {
+            <button type="button" class="cw-login-btn" (click)="onEntrarClick()">
+              <mat-icon>person_outline</mat-icon>
+              <span>{{ i18n.t().header.entrarCadastrar }}</span>
+            </button>
+          }
+
+          @if (menuContaAberto()) {
+            <div class="cw-account-dropdown" (click)="menuContaAberto.set(false)">
+              <a routerLink="/minha-conta"><mat-icon>dashboard</mat-icon> Minha conta</a>
+              <a routerLink="/meus-pedidos"><mat-icon>local_shipping</mat-icon> Meus pedidos</a>
+              <a routerLink="/loja/favoritos"><mat-icon>favorite</mat-icon> Favoritos</a>
+              <a routerLink="/loja/recentes"><mat-icon>history</mat-icon> Vistos recentemente</a>
+              <a routerLink="/pos-venda"><mat-icon>support_agent</mat-icon> Trocas e pós-venda</a>
+              <a routerLink="/ajuda"><mat-icon>help_outline</mat-icon> Central de ajuda</a>
+              @if (auth.admin()) {
+                <a routerLink="/admin"><mat-icon>admin_panel_settings</mat-icon> Painel Admin</a>
+              }
+              <hr />
+              <button type="button" (click)="onSairClick()"><mat-icon>logout</mat-icon> {{ i18n.t().header.sair }}</button>
+            </div>
+          }
+        </div>
 
         <button
           type="button"
           class="cw-cart-btn"
-          (click)="abrirCarrinho.emit()"
-          aria-label="Abrir carrinho de compras"
+          (click)="onAbrirCarrinho()"
+          aria-label="Ir para o carrinho de compras"
         >
           <mat-icon>shopping_cart</mat-icon>
           @if (cart.totalItens() > 0) {
@@ -169,4 +212,26 @@
       </div>
     </div>
   </div>
+
+  <!-- Menu Mobile -->
+  @if (menuMobileAberto()) {
+    <nav class="cw-mobile-drawer" aria-label="Menu mobile" (click)="menuMobileAberto.set(false)">
+      <a routerLink="/loja/catalogo">Catálogo completo</a>
+      <a routerLink="/loja/categorias">Todas as categorias</a>
+      <a routerLink="/" fragment="ofertas-1212">Ofertas 12/12</a>
+      <a routerLink="/loja/lancamentos">Lançamentos</a>
+      <a routerLink="/loja/mais-vendidos">Mais vendidos</a>
+      <a routerLink="/loja/colecoes">Coleções</a>
+      <a routerLink="/loja/carros">Carros Die-Cast</a>
+      <a routerLink="/loja/pistas">Pistas & Loops</a>
+      <a routerLink="/minha-colecao">Minha Coleção</a>
+      <hr />
+      <a routerLink="/minha-conta">Minha conta</a>
+      <a routerLink="/meus-pedidos">Meus pedidos</a>
+      <a routerLink="/loja/favoritos">Favoritos</a>
+      <a routerLink="/loja/carrinho">Carrinho ({{ cart.totalItens() }})</a>
+      <a routerLink="/pos-venda">Pós-venda</a>
+      <a routerLink="/ajuda">Central de ajuda</a>
+    </nav>
+  }
 </header>

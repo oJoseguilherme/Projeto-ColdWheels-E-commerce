@@ -8,7 +8,7 @@ import { Fornecedor, FornecedorRequest, ResumoFornecedores } from '../models/for
 })
 export class FornecedorService {
 
-  private readonly apiUrl = 'http://localhost:8080/fornecedores';
+  private readonly apiUrl = '/api/fornecedores';
 
   constructor(private readonly http: HttpClient) {}
 

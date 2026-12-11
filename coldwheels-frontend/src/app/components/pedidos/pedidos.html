@@ -5,7 +5,7 @@
         <mat-icon>menu</mat-icon>
       </button>
       <a routerLink="/" class="toolbar-brand-link" title="ColdWheels">
-        <img src="http://localhost:8080/arquivos/assets/coldwheels-sidebar-logo.webp" alt="ColdWheels" class="toolbar-brand-logo-img" />
+        <img src="/api/arquivos/assets/coldwheels-sidebar-logo.webp" alt="ColdWheels" class="toolbar-brand-logo-img" />
       </a>
     </div>
 
@@ -20,6 +20,22 @@
 </mat-toolbar>
 
 <main class="container">
+
+  <!-- CONFIGURAÇÃO DA ORIGEM HTTPS DO CLOUDFLARE TUNNEL -->
+  <section class="filters-container" style="margin-bottom: 12px; align-items: center;">
+    <mat-form-field appearance="outline" style="flex: 1; min-width: 280px;">
+      <mat-label>URL pública HTTPS do Cloudflare Tunnel (para links do entregador)</mat-label>
+      <mat-icon matPrefix>public</mat-icon>
+      <input
+        matInput
+        [(ngModel)]="origemPublicaTunnel"
+        placeholder="Ex: https://exemplo-aleatorio.trycloudflare.com"
+      />
+    </mat-form-field>
+    <button mat-flat-button color="primary" type="button" (click)="salvarOrigemTunnel()" style="height: 48px;">
+      <mat-icon>save</mat-icon> Salvar URL do túnel
+    </button>
+  </section>
 
   <!-- BARRA DE FILTROS E BUSCA -->
   <section class="filters-container">
@@ -85,9 +101,15 @@
                   </span>
                 </td>
                 <td class="text-center">
-                  <button mat-stroked-button [matMenuTriggerFor]="statusMenu" class="btn-change-status">
-                    Status <mat-icon>expand_more</mat-icon>
-                  </button>
+                  <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+                    <button mat-stroked-button [matMenuTriggerFor]="statusMenu" class="btn-change-status">
+                      Status <mat-icon>expand_more</mat-icon>
+                    </button>
+
+                    <button mat-stroked-button [matMenuTriggerFor]="rastreioMenu" class="btn-change-status" title="Rastreamento em tempo real">
+                      <mat-icon>local_shipping</mat-icon> Entrega
+                    </button>
+                  </div>
 
                   <mat-menu #statusMenu="matMenu">
                     @for (st of listaStatus; track st) {
@@ -95,6 +117,25 @@
                         {{ st }}
                       </button>
                     }
+                  </mat-menu>
+
+                  <mat-menu #rastreioMenu="matMenu">
+                    <button mat-menu-item (click)="iniciarEntregaEGerarLink(pedido)" [disabled]="pedido.status === 'ENTREGUE' || pedido.status === 'CANCELADO'">
+                      <mat-icon>play_arrow</mat-icon>
+                      <span>Iniciar entrega / Gerar link</span>
+                    </button>
+                    <button mat-menu-item (click)="copiarLinkExistente(pedido)">
+                      <mat-icon>content_copy</mat-icon>
+                      <span>Copiar link do entregador</span>
+                    </button>
+                    <button mat-menu-item (click)="abrirMapaLocalizacao(pedido)">
+                      <mat-icon>map</mat-icon>
+                      <span>Consultar localização</span>
+                    </button>
+                    <button mat-menu-item (click)="revogarRastreamento(pedido)">
+                      <mat-icon color="warn">link_off</mat-icon>
+                      <span>Encerrar / Revogar rastreamento</span>
+                    </button>
                   </mat-menu>
                 </td>
               </tr>
@@ -108,5 +149,20 @@
       </div>
     </mat-card-content>
   </mat-card>
+
+  <!-- MODAL DE LOCALIZAÇÃO EM TEMPO REAL (ADMIN) -->
+  @if (pedidoMapaAberto(); as pedMapa) {
+    <div style="position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;" (click)="fecharMapaLocalizacao()">
+      <div style="width:100%;max-width:780px;background:#fff;border-radius:16px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,0.45);" (click)="$event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="color:#0f172a;font-size:1.05rem;">Localização ao vivo — {{ pedMapa.numeroPedido }}</strong>
+          <button mat-icon-button type="button" (click)="fecharMapaLocalizacao()" aria-label="Fechar mapa">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <app-store-tracking-map [pedidoId]="pedMapa.id" />
+      </div>
+    </div>
+  }
 
 </main>

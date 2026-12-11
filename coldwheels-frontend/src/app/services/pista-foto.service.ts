@@ -24,27 +24,27 @@ export class PistaFotoService {
     {
       slug: 'lanca-e-bate',
       keywords: ['acrobacias', 'lanca e bate', 'lanca bate', 'bate'],
-      principal: 'http://localhost:8080/arquivos/assets/pistas/lanca-e-bate/principal.webp'
+      principal: '/api/arquivos/assets/pistas/lanca-e-bate/principal.webp'
     },
     {
       slug: 'super-lancamento',
       keywords: ['super lancamento', 'super'],
-      principal: 'http://localhost:8080/arquivos/assets/pistas/super-lancamento/principal.webp'
+      principal: '/api/arquivos/assets/pistas/super-lancamento/principal.webp'
     },
     {
       slug: 'campeonato-loop',
       keywords: ['campeonato de loop', 'campeonato', 'loop'],
-      principal: 'http://localhost:8080/arquivos/assets/pistas/campeonato-loop/principal.webp'
+      principal: '/api/arquivos/assets/pistas/campeonato-loop/principal.webp'
     },
     {
       slug: 'sprint',
       keywords: ['sprint', 'racing pista'],
-      principal: 'http://localhost:8080/arquivos/assets/pistas/sprint/principal.webp'
+      principal: '/api/arquivos/assets/pistas/sprint/principal.webp'
     },
     {
       slug: 'desafio-equilibrio',
       keywords: ['desafio do equilibrio', 'equilibrio', 'balance shift', 'steam'],
-      principal: 'http://localhost:8080/arquivos/assets/pistas/desafio-equilibrio/principal.webp'
+      principal: '/api/arquivos/assets/pistas/desafio-equilibrio/principal.webp'
     }
   ];
 

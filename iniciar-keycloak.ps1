@@ -21,6 +21,11 @@ foreach ($chave in 'CW_OIDC_SECRET','CW_ADMIN_PASSWORD','CW_KC_ADMIN_PASSWORD') 
     if ([string]::IsNullOrWhiteSpace($pares[$chave])) { throw "Configuracao incompleta em $arquivo" }
     [Environment]::SetEnvironmentVariable($chave, $pares[$chave], 'Process')
 }
+foreach ($chaveOpcional in 'CW_GOOGLE_CLIENT_ID','CW_GOOGLE_CLIENT_SECRET') {
+    if (-not [string]::IsNullOrWhiteSpace($pares[$chaveOpcional])) {
+        [Environment]::SetEnvironmentVariable($chaveOpcional, $pares[$chaveOpcional], 'Process')
+    }
+}
 $rustfs = & docker ps -aq --filter 'name=^/coldwheels-rustfs$'
 if ($LASTEXITCODE -ne 0) { throw 'Abra o Docker Desktop e tente novamente.' }
 if ($rustfs) {

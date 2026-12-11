@@ -20,6 +20,78 @@
         <p>Este item pode ter sido removido ou o endereço está incorreto.</p>
         <a routerLink="/" class="cw-btn-primary">Voltar para a vitrine</a>
       </section>
+    } @else if (modalAdicionadoAberto()) {
+      @let p = produto()!;
+      <!-- TELA DE CONFIRMAÇÃO "ADICIONADO AO CARRINHO" ESTILO AMAZON -->
+      <section class="cw-amz-added-screen">
+        <div class="cw-amz-added-top">
+          <div class="cw-amz-added-card cw-amz-added-left">
+            <img [src]="p.imagens[0]" [alt]="p.nome" />
+            <div class="cw-amz-added-msg">
+              <div class="cw-amz-check-row">
+                <mat-icon>check_circle</mat-icon>
+                <h1>Adicionado ao carrinho</h1>
+              </div>
+              <span class="cw-amz-added-prod">{{ p.nome }} ({{ quantidade() }}x)</span>
+              <button type="button" class="cw-amz-back-prod" (click)="modalAdicionadoAberto.set(false)">
+                ← Voltar ao produto
+              </button>
+            </div>
+          </div>
+
+          <div class="cw-amz-added-card cw-amz-added-right">
+            <div class="cw-amz-added-ship">
+              <p>
+                Seu pedido é elegível para <strong>frete GRÁTIS</strong> ColdWheels Full.
+                Selecione esta opção na finalização do pedido.
+              </p>
+            </div>
+
+            <div class="cw-amz-added-checkout">
+              <div class="cw-amz-added-sub">
+                <span>Subtotal do carrinho:</span>
+                <strong>{{ formatarMoeda(cart.subtotal()) }}</strong>
+              </div>
+              <a routerLink="/loja/checkout" class="cw-amz-pill-primary">
+                Fechar pedido ({{ cart.totalItens() }} {{ cart.totalItens() === 1 ? 'produto' : 'produtos' }})
+              </a>
+              <a routerLink="/loja/carrinho" class="cw-amz-pill-outline">
+                Ir para o carrinho
+              </a>
+              @if (!auth.autenticado()) {
+                <small class="cw-amz-login-hint">
+                  Para melhorar a experiência <a routerLink="/entrar">faça login em sua conta</a>
+                </small>
+              }
+            </div>
+          </div>
+        </div>
+
+        @if (relacionados().length > 0) {
+          <section class="cw-amz-added-card cw-amz-interest">
+            <h2>Produtos que podem te interessar</h2>
+            <div class="cw-related-grid">
+              @for (rel of relacionados(); track rel.id) {
+                <article class="cw-related-card" (click)="modalAdicionadoAberto.set(false); abrirRelacionado(rel)">
+                  <div class="cw-related-img">
+                    <img [src]="rel.imagemUrl" [alt]="rel.nome" loading="lazy" />
+                  </div>
+                  <div class="cw-related-body">
+                    <span class="cw-related-cat">{{ rel.categoriaNome }}</span>
+                    <h3>{{ rel.nome }}</h3>
+                    <span class="cw-related-old">{{ formatarMoeda(rel.precoOriginal) }}</span>
+                    <div class="cw-related-price-row">
+                      <strong>{{ formatarMoeda(rel.preco) }}</strong>
+                      <span>{{ rel.descontoPercentual }}% OFF</span>
+                    </div>
+                    <span class="cw-related-ship">Frete grátis</span>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+      </section>
     } @else {
       @let p = produto()!;
 
@@ -65,9 +137,10 @@
               }
             </div>
 
-            <div class="cw-gallery-stage">
+            <div class="cw-gallery-stage" (click)="lightboxAberto.set(true)" style="cursor: zoom-in" title="Clique para ampliar">
               <span class="cw-stage-badge">OFERTA 12/12</span>
               <img [src]="imagemAtiva()" [alt]="p.nome" class="cw-stage-img" />
+              <span class="cw-zoom-hint"><mat-icon>zoom_in</mat-icon> Ampliar</span>
               @if (p.imagens.length > 1) {
                 <span class="cw-gallery-counter">{{ imagemAtivaIndex() + 1 }} / {{ p.imagens.length }}</span>
               }
@@ -129,16 +202,21 @@
               }
             </div>
 
-            <!-- Destaque de Cor / Coleção -->
+            <!-- Destaque de Cor / Coleção e Edição -->
             <div class="cw-variant-block">
               <span class="cw-variant-label">
                 {{ p.destaqueLabel }}: <strong>{{ p.destaqueValor }}</strong>
               </span>
-              <div class="cw-variant-pill active">
-                @if (p.corHex) {
-                  <span class="cw-color-dot" [style.backgroundColor]="p.corHex"></span>
-                }
-                <span>{{ p.destaqueValor }}</span>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" class="cw-variant-pill" [class.active]="edicaoSelecionada() === 'padrao'" (click)="edicaoSelecionada.set('padrao')">
+                  @if (p.corHex) {
+                    <span class="cw-color-dot" [style.backgroundColor]="p.corHex"></span>
+                  }
+                  <span>{{ p.destaqueValor }} — Padrão</span>
+                </button>
+                <button type="button" class="cw-variant-pill" [class.active]="edicaoSelecionada() === 'colecionador'" (click)="edicaoSelecionada.set('colecionador')">
+                  <span>Embalagem Colecionador (Blister Protegido)</span>
+                </button>
               </div>
             </div>
 
@@ -185,7 +263,33 @@
                   <span class="cw-qty-avail">({{ p.estoque }} disponíveis)</span>
                 </div>
               } @else {
-                <strong class="cw-stock-empty">Produto esgotado no momento</strong>
+                <strong class="cw-stock-empty">Produto indisponível no momento</strong>
+                @if (!aviseMeEnviado()) {
+                  <form class="cw-avise-form" (ngSubmit)="enviarAviseMe()">
+                    <input type="email" name="aviseEmail" [(ngModel)]="emailAviseMe" placeholder="Seu e-mail para aviso" required />
+                    <button type="submit" class="cw-btn-add-cart">Avise-me quando chegar</button>
+                  </form>
+                } @else {
+                  <span class="cw-qty-avail">✓ Você será avisado assim que voltar ao estoque.</span>
+                }
+              }
+            </div>
+
+            <!-- Simulador de Frete por CEP -->
+            <div class="cw-cep-box">
+              <label for="pdp-cep">Simular frete e prazo</label>
+              <div class="cw-cep-row">
+                <input id="pdp-cep" type="text" [(ngModel)]="cepSimulacao" placeholder="00000-000" maxlength="9" (keyup.enter)="simularFreteCep()" />
+                <button type="button" (click)="simularFreteCep()">Calcular</button>
+              </div>
+              @if (cidadeCep()) {
+                <small class="cw-cep-city">Entrega para {{ cidadeCep() }}</small>
+              }
+              @for (op of opcoesFrete(); track op.id) {
+                <div class="cw-cep-opt">
+                  <div><strong>{{ op.nome }}</strong><small>{{ op.prazo }}</small></div>
+                  <span>{{ op.valor === 0 ? 'Grátis' : formatarMoeda(op.valor) }}</span>
+                </div>
               }
             </div>
 
@@ -282,6 +386,56 @@
           <h2>Descrição</h2>
           <p class="cw-pdp-description">{{ p.descricao }}</p>
         </section>
+
+        <hr class="cw-pdp-divider" />
+
+        <!-- Avaliações dos consumidores -->
+        <section class="cw-pdp-section">
+          <h2>Opiniões sobre o produto ({{ avaliacoesProduto().length }})</h2>
+          <div class="cw-reviews-layout">
+            <div class="cw-reviews-list">
+              @for (av of avaliacoesProduto(); track av.id) {
+                <article class="cw-review-card">
+                  <div class="cw-review-top">
+                    <span class="cw-stars">{{ '★'.repeat(av.nota) }}{{ '☆'.repeat(5 - av.nota) }}</span>
+                    <small>{{ av.data }}</small>
+                  </div>
+                  <strong>{{ av.titulo }}</strong>
+                  <p>{{ av.comentario }}</p>
+                  <span class="cw-review-author">
+                    {{ av.autor }}
+                    @if (av.compraVerificada) {
+                      <em>• Compra verificada</em>
+                    }
+                  </span>
+                </article>
+              }
+            </div>
+
+            <form class="cw-review-form" (ngSubmit)="enviarAvaliacao()">
+              <h3>Avaliar este produto</h3>
+              <label>
+                <span>Nota</span>
+                <select name="nota" [(ngModel)]="notaNovaAvaliacao">
+                  <option [ngValue]="5">5 estrelas — Excelente</option>
+                  <option [ngValue]="4">4 estrelas — Muito bom</option>
+                  <option [ngValue]="3">3 estrelas — Bom</option>
+                  <option [ngValue]="2">2 estrelas — Regular</option>
+                  <option [ngValue]="1">1 estrela — Ruim</option>
+                </select>
+              </label>
+              <label>
+                <span>Título</span>
+                <input type="text" name="tituloAv" [(ngModel)]="tituloNovaAvaliacao" placeholder="Resumo da sua opinião" />
+              </label>
+              <label>
+                <span>Comentário</span>
+                <textarea name="comentAv" [(ngModel)]="comentarioNovaAvaliacao" rows="3" placeholder="Conte o que achou do acabamento e da entrega..." required></textarea>
+              </label>
+              <button type="submit" class="cw-btn-buy-now">Publicar avaliação</button>
+            </form>
+          </div>
+        </section>
       </article>
 
       <!-- Produtos Relacionados -->
@@ -365,10 +519,23 @@
     </div>
   }
 
+  <!-- Modal Lightbox de ampliação da imagem -->
+  @if (lightboxAberto() && produto()) {
+    <div class="cw-cart-backdrop" style="justify-content:center;align-items:center;padding:24px;" (click)="lightboxAberto.set(false)">
+      <div class="cw-lightbox-box" (click)="$event.stopPropagation()">
+        <button type="button" class="cw-cart-close" (click)="lightboxAberto.set(false)" aria-label="Fechar ampliação">
+          <mat-icon>close</mat-icon>
+        </button>
+        <img [src]="imagemAtiva()" [alt]="produto()!.nome" />
+      </div>
+    </div>
+  }
+
   <!-- Toast -->
   @if (toastMensagem()) {
     <div class="cw-pdp-toast" role="status">{{ toastMensagem() }}</div>
   }
 
+  <app-store-footer />
   <app-login-modal />
 </div>

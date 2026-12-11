@@ -24,7 +24,7 @@ export interface ItemEstoque {
 })
 export class EstoqueService {
 
-  private readonly apiUrl = 'http://localhost:8080/estoque';
+  private readonly apiUrl = '/api/estoque';
 
   constructor(private readonly http: HttpClient) {}
 

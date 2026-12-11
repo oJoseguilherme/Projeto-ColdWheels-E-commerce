@@ -9,7 +9,7 @@
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
   "sslRequired": "external",
-  "passwordPolicy": "length(6)",
+  "passwordPolicy": "length(8) and upperCase(1) and lowerCase(1) and digits(1)",
   "internationalizationEnabled": true,
   "supportedLocales": [
     "pt-BR",
@@ -53,9 +53,12 @@
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": true,
       "redirectUris": [
-        "http://localhost:8080/auth/login"
+        "http://localhost:8080/auth/login",
+        "http://localhost:4200/auth/callback"
       ],
-      "webOrigins": [],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:8080/auth/saiu"
@@ -67,6 +70,26 @@
         "roles"
       ],
       "fullScopeAllowed": true
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "authenticateByDefault": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${CW_GOOGLE_CLIENT_ID}",
+        "clientSecret": "${CW_GOOGLE_CLIENT_SECRET}",
+        "defaultScope": "openid profile email",
+        "syncMode": "FORCE"
+      }
     }
   ],
   "users": [

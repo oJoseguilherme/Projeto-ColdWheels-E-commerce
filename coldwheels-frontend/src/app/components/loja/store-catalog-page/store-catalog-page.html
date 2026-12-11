@@ -42,6 +42,11 @@
             <article class="cw-product-card" appInteractiveCard [tiltMax]="4.5" style="cursor: pointer" (click)="abrirProduto(produto)">
               <div class="cw-product-img-wrap">
                 <img [src]="produto.imagemUrl" [alt]="produto.nome" loading="lazy" />
+                @if (ultimoAdicionadoKey() === produto.tipo + '-' + produto.id) {
+                  <div class="cw-added-card-overlay" role="status">
+                    <span>Adicionado ao carrinho</span>
+                  </div>
+                }
               </div>
 
               <div class="cw-product-body">

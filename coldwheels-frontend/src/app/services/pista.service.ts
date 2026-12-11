@@ -9,7 +9,7 @@ import { Pista, PistaRequest } from '../models/pista.model';
 })
 export class PistaService {
 
-  private readonly apiUrl = 'http://localhost:8080/pistas';
+  private readonly apiUrl = '/api/pistas';
 
   constructor(private readonly http: HttpClient) {}
 

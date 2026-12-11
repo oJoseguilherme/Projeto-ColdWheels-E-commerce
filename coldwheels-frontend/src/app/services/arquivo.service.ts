@@ -9,7 +9,7 @@ export type SlotImagemProduto = 'principal' | 'secundaria';
   providedIn: 'root'
 })
 export class ArquivoService {
-  private readonly baseUrl = 'http://localhost:8080';
+  private readonly baseUrl = '/api';
 
   readonly maxSizeBytes = 5 * 1024 * 1024; // 5 MB
   readonly tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp'];

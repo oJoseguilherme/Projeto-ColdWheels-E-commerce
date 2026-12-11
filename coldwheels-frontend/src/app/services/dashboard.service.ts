@@ -32,7 +32,7 @@ export interface PedidoRecente {
   providedIn: 'root'
 })
 export class DashboardService {
-  private readonly apiUrl = 'http://localhost:8080/dashboard';
+  private readonly apiUrl = '/api/dashboard';
 
   constructor(private readonly http: HttpClient) {}
 

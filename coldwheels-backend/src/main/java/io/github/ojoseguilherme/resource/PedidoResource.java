@@ -1,11 +1,14 @@
 package io.github.ojoseguilherme.resource;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import io.github.ojoseguilherme.dto.PedidoRequestDTO;
 import io.github.ojoseguilherme.dto.StatusPedidoRequestDTO;
 import io.github.ojoseguilherme.service.PedidoService;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -28,6 +31,44 @@ public class PedidoResource {
 
     @Inject
     PedidoService service;
+
+    @Inject
+    JsonWebToken jwt;
+
+    @Inject
+    SecurityIdentity identity;
+
+    @GET
+    @Path("/meus")
+    @RolesAllowed({ "CLIENTE", "ADMIN" })
+    @Operation(summary = "Lista os pedidos reais do cliente autenticado")
+    public Response listarMeusPedidos() {
+        String subject = jwt != null ? jwt.getSubject() : null;
+        return Response.ok(service.listarDoCliente(subject)).build();
+    }
+
+    @GET
+    @Path("/meus/{id}")
+    @RolesAllowed({ "CLIENTE", "ADMIN" })
+    @Operation(summary = "Busca um pedido real do cliente autenticado (ou qualquer pedido se ADMIN)")
+    public Response buscarMeuPedido(@PathParam("id") Long id) {
+        String subject = jwt != null ? jwt.getSubject() : null;
+        boolean isAdmin = identity.hasRole("ADMIN");
+        return Response.ok(service.buscarPorIdParaUsuario(id, subject, isAdmin)).build();
+    }
+
+    @POST
+    @Path("/meus")
+    @RolesAllowed({ "CLIENTE", "ADMIN" })
+    @Operation(summary = "Cria um pedido real no banco vinculado ao usuário autenticado")
+    public Response criarMeuPedido(@Valid PedidoRequestDTO dto) {
+        String subject = jwt != null ? jwt.getSubject() : null;
+        String nome = jwt != null ? jwt.<String>getClaim("name") : null;
+        String email = jwt != null ? jwt.<String>getClaim("email") : null;
+        return Response.status(Status.CREATED)
+                .entity(service.criarParaUsuario(subject, nome, email, dto))
+                .build();
+    }
 
     @GET
     @Operation(summary = "Lista todos os pedidos com suporte a filtros")

@@ -4,6 +4,15 @@ import { Observable } from 'rxjs';
 
 export type StatusPedido = 'PENDENTE' | 'PAGO' | 'ENVIADO' | 'ENTREGUE' | 'CANCELADO';
 
+export interface ItemPedidoDTO {
+  id: number;
+  tipoProduto: 'CARRINHO' | 'PISTA' | string;
+  idProduto: number;
+  nomeProduto: string;
+  quantidade: number;
+  precoUnitario: number;
+}
+
 export interface Pedido {
   id: number;
   numeroPedido: string;
@@ -13,6 +22,17 @@ export interface Pedido {
   itensTotais: number;
   quantiaTotal: number;
   status: StatusPedido;
+  itens?: ItemPedidoDTO[];
+}
+
+export interface CriarPedidoClientePayload {
+  status: 'PENDENTE' | 'PAGO';
+  itens: {
+    tipoProduto: 'CARRINHO' | 'PISTA';
+    idProduto: number;
+    quantidade: number;
+    precoUnitario: number;
+  }[];
 }
 
 @Injectable({
@@ -20,7 +40,7 @@ export interface Pedido {
 })
 export class PedidoService {
 
-  private readonly apiUrl = 'http://localhost:8080/pedidos';
+  private readonly apiUrl = '/api/pedidos';
 
   constructor(private readonly http: HttpClient) {}
 
@@ -34,6 +54,18 @@ export class PedidoService {
     }
 
     return this.http.get<Pedido[]>(this.apiUrl, { params });
+  }
+
+  getMeusPedidos(): Observable<Pedido[]> {
+    return this.http.get<Pedido[]>(`${this.apiUrl}/meus`);
+  }
+
+  getMeuPedidoById(id: number): Observable<Pedido> {
+    return this.http.get<Pedido>(`${this.apiUrl}/meus/${id}`);
+  }
+
+  criarMeuPedido(payload: CriarPedidoClientePayload): Observable<Pedido> {
+    return this.http.post<Pedido>(`${this.apiUrl}/meus`, payload);
   }
 
   atualizarStatus(id: number, novoStatus: StatusPedido): Observable<Pedido> {

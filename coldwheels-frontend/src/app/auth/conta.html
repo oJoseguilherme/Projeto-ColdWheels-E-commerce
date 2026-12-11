@@ -4,6 +4,11 @@
       <app-auth-ui [subtituloCustom]="auth.mensagemModal()" />
     </main>
   }
+  @case ('registro') {
+    <main class="conta-entrada">
+      <app-auth-ui modoInicial="registro" [subtituloCustom]="auth.mensagemModal()" />
+    </main>
+  }
   @case ('catalogo') {
     <main class="conta">
       <h1>Catálogo</h1>

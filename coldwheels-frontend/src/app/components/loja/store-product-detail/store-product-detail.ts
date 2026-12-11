@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { Subscription, catchError, of } from 'rxjs';
@@ -13,8 +14,12 @@ import { PistaFotoService } from '../../../services/pista-foto.service';
 import { AuthService } from '../../../auth/auth.service';
 import { CartService } from '../../../services/cart.service';
 import { I18nService } from '../../../services/i18n.service';
+import { OpcaoFrete, StoreConsumerService } from '../../../services/store-consumer.service';
+import { StoreUiService } from '../../../services/store-ui.service';
+import { ViaCepService } from '../../../services/via-cep.service';
 
 import { StoreHeaderComponent } from '../store-header/store-header';
+import { StoreFooterComponent } from '../shared/store-footer/store-footer';
 import { LoginModalComponent } from '../login-modal/login-modal';
 
 interface ProdutoDetalheView {
@@ -76,9 +81,11 @@ const COR_MAP: Record<string, string> = {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     RouterLink,
     MatIconModule,
     StoreHeaderComponent,
+    StoreFooterComponent,
     LoginModalComponent
   ],
   templateUrl: './store-product-detail.html',
@@ -95,6 +102,9 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly cart = inject(CartService);
   readonly i18n = inject(I18nService);
+  readonly consumer = inject(StoreConsumerService);
+  private readonly ui = inject(StoreUiService);
+  private readonly viaCep = inject(ViaCepService);
 
   readonly carregando = signal(true);
   readonly naoEncontrado = signal(false);
@@ -102,11 +112,33 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
   readonly relacionados = signal<ProdutoRelacionado[]>([]);
   readonly imagemAtivaIndex = signal(0);
   readonly quantidade = signal(1);
-  readonly favorito = signal(false);
   readonly mostrarPagamentos = signal(false);
   readonly carrinhoAberto = signal(false);
   readonly termoBusca = signal('');
   readonly toastMensagem = signal<string | null>(null);
+
+  // Recursos avançados da página de produto
+  readonly lightboxAberto = signal(false);
+  readonly modalAdicionadoAberto = signal(false);
+  readonly edicaoSelecionada = signal<'padrao' | 'colecionador'>('padrao');
+  cepSimulacao = '';
+  readonly cidadeCep = signal('');
+  readonly opcoesFrete = signal<OpcaoFrete[]>([]);
+  emailAviseMe = '';
+  readonly aviseMeEnviado = signal(false);
+  notaNovaAvaliacao = 5;
+  tituloNovaAvaliacao = '';
+  comentarioNovaAvaliacao = '';
+
+  readonly favorito = computed(() => {
+    const p = this.produto();
+    return p ? this.consumer.isFavorito(p.tipoSlug, p.id) : false;
+  });
+
+  readonly avaliacoesProduto = computed(() => {
+    const p = this.produto();
+    return p ? this.consumer.avaliacoesDoProduto(p.tipoSlug, p.id) : [];
+  });
 
   readonly imagemAtiva = computed(() => {
     const p = this.produto();
@@ -163,6 +195,7 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
             return;
           }
           this.produto.set(this.mapearCarrinho(c));
+          this.consumer.registrarVisualizacao('carro', c.id);
           this.carregando.set(false);
           this.carregarRelacionadosCarros(c.id);
         });
@@ -178,6 +211,7 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
             return;
           }
           this.produto.set(this.mapearPista(p));
+          this.consumer.registrarVisualizacao('pista', p.id);
           this.carregando.set(false);
           this.carregarRelacionadosPistas(p.id);
         });
@@ -385,10 +419,53 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
   }
 
   alternarFavorito(): void {
-    this.favorito.update((v) => !v);
-    this.mostrarToast(
-      this.favorito() ? 'Produto salvo nos seus favoritos!' : 'Removido dos favoritos.'
+    const p = this.produto();
+    if (!p) return;
+    const salvo = this.consumer.toggleFavorito(p.tipoSlug, p.id);
+    this.ui.mostrarToast(
+      salvo ? 'Produto salvo nos seus favoritos!' : 'Removido dos favoritos.',
+      'info'
     );
+  }
+
+  simularFreteCep(): void {
+    const p = this.produto();
+    const digits = this.cepSimulacao.replace(/\D/g, '');
+    if (!p || digits.length < 8) {
+      this.ui.mostrarToast('Informe um CEP válido com 8 dígitos.', 'aviso');
+      return;
+    }
+    this.opcoesFrete.set(this.consumer.simularFrete(digits, p.preco * this.quantidade()));
+    this.viaCep.consultar(digits).pipe(catchError(() => of(null))).subscribe((res) => {
+      if (res && !res.erro && res.localidade) {
+        this.cidadeCep.set(`${res.localidade} - ${res.uf}`);
+      } else {
+        this.cidadeCep.set(`CEP ${digits.slice(0, 5)}-${digits.slice(5)}`);
+      }
+    });
+  }
+
+  enviarAviseMe(): void {
+    if (!this.emailAviseMe.trim()) return;
+    this.aviseMeEnviado.set(true);
+    this.ui.mostrarToast('Aviso cadastrado! Você será notificado quando voltar ao estoque.', 'sucesso');
+  }
+
+  enviarAvaliacao(): void {
+    const p = this.produto();
+    if (!p || !this.comentarioNovaAvaliacao.trim()) return;
+    this.consumer.adicionarAvaliacao({
+      produtoKey: `${p.tipoSlug}-${p.id}`,
+      autor: this.auth.usuarioAtual()?.nome || 'Colecionador ColdWheels',
+      nota: this.notaNovaAvaliacao,
+      titulo: this.tituloNovaAvaliacao.trim() || 'Excelente produto',
+      comentario: this.comentarioNovaAvaliacao.trim(),
+      compraVerificada: this.auth.autenticado()
+    });
+    this.tituloNovaAvaliacao = '';
+    this.comentarioNovaAvaliacao = '';
+    this.notaNovaAvaliacao = 5;
+    this.ui.mostrarToast('Avaliação publicada com sucesso!', 'sucesso');
   }
 
   compartilhar(): void {
@@ -418,9 +495,12 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
         this.quantidade()
       );
       if (abrirDrawer) {
-        this.carrinhoAberto.set(true);
+        void this.router.navigate(['/loja/checkout']);
       } else {
-        this.mostrarToast(`"${p.nome}" (${this.quantidade()}x) adicionado ao carrinho!`);
+        this.modalAdicionadoAberto.set(true);
+        if (typeof window !== 'undefined') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }
     });
   }

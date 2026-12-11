@@ -18,6 +18,7 @@ import { CartService } from '../../../services/cart.service';
 import { I18nService } from '../../../services/i18n.service';
 
 import { StoreHeaderComponent } from '../store-header/store-header';
+import { StoreFooterComponent } from '../shared/store-footer/store-footer';
 import { PistaLateralAnimadaComponent } from '../pista-lateral-animada/pista-lateral-animada';
 import { LoginModalComponent } from '../login-modal/login-modal';
 import { BlurRevealComponent } from '../../shared/blur-reveal/blur-reveal';
@@ -73,6 +74,7 @@ interface HeroSlide {
     CommonModule,
     MatIconModule,
     StoreHeaderComponent,
+    StoreFooterComponent,
     PistaLateralAnimadaComponent,
     LoginModalComponent,
     BlurRevealComponent,
@@ -105,6 +107,8 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly slideAtual = signal(0);
   readonly carrinhoAberto = signal(false);
   readonly toastMensagem = signal<string | null>(null);
+  readonly ultimoAdicionadoKey = signal<string | null>(null);
+  private adicionadoTimer?: ReturnType<typeof setTimeout>;
 
   readonly carrinhosVitrine = signal<ProdutoVitrine[]>([]);
   readonly pistasVitrine = signal<ProdutoVitrine[]>([]);
@@ -355,7 +359,7 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     const precoBase = Number(c.preco) || 39.9;
     const precoOriginal = Number((precoBase / (1 - desconto / 100)).toFixed(2));
     const foto = this.carrinhoFotoService.getFotoPrincipal(c)
-      || 'http://localhost:8080/arquivos/assets/carrinhos/ferrari-testarossa/frente.webp';
+      || '/api/arquivos/assets/carrinhos/ferrari-testarossa/frente.webp';
 
     return {
       id: c.id,
@@ -381,7 +385,7 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     const precoBase = Number(p.preco) || 189.9;
     const precoOriginal = Number((precoBase / (1 - desconto / 100)).toFixed(2));
     const foto = this.pistaFotoService.getFotoPrincipal(p)
-      || 'http://localhost:8080/arquivos/assets/pistas/campeonato-loop/principal.webp';
+      || '/api/arquivos/assets/pistas/campeonato-loop/principal.webp';
 
     return {
       id: p.id,
@@ -550,9 +554,19 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
           imagemUrl: produto.imagemUrl,
           subtitulo: produto.subtitulo
         });
-        this.mostrarToast(`"${produto.nome}" ${this.i18n.t().toasts.adicionado}`);
+        this.sinalizarAdicionadoNoCard(`${produto.tipo}-${produto.id}`);
       }
     );
+  }
+
+  private sinalizarAdicionadoNoCard(chave: string): void {
+    this.ultimoAdicionadoKey.set(chave);
+    if (this.adicionadoTimer) clearTimeout(this.adicionadoTimer);
+    this.adicionadoTimer = setTimeout(() => {
+      if (this.ultimoAdicionadoKey() === chave) {
+        this.ultimoAdicionadoKey.set(null);
+      }
+    }, 1800);
   }
 
   abrirCarrinho(): void {
@@ -565,8 +579,8 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   finalizarCompraDemo(): void {
     this.auth.exigirLogin(this.i18n.t().toasts.exigirLogin, () => {
-      this.mostrarToast(this.i18n.t().toasts.pedidoEncaminhado);
       this.carrinhoAberto.set(false);
+      void this.router.navigate(['/loja/checkout']);
     });
   }
 
@@ -605,7 +619,7 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // Fallback caso o backend não esteja rodando no momento da visualização
   private getCarrinhosFallback(): ProdutoVitrine[] {
-    const base = 'http://localhost:8080/arquivos/assets/carrinhos';
+    const base = '/api/arquivos/assets/carrinhos';
     return [
       {
         id: 1, tipo: 'CARRINHO', nome: 'Ferrari Testarossa 1984',
@@ -659,7 +673,7 @@ export class StoreHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private getPistasFallback(): ProdutoVitrine[] {
-    const base = 'http://localhost:8080/arquivos/assets/pistas';
+    const base = '/api/arquivos/assets/pistas';
     return [
       {
         id: 1, tipo: 'PISTA', nome: 'Pista Campeonato de Loop',

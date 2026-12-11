@@ -7,9 +7,10 @@ import { API, AuthService } from './auth.service';
 export const sessaoInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(API + '/')) return next(req);
 
+  const ehRotaEntregador = req.url.startsWith(API + '/rastreamento/entregador/');
   const auth = inject(AuthService);
   const router = inject(Router);
-  const token = auth.getAccessToken();
+  const token = ehRotaEntregador ? null : auth.getAccessToken();
 
   const headers: Record<string, string> = {
     'X-ColdWheels-Request': '1',
@@ -24,9 +25,11 @@ export const sessaoInterceptor: HttpInterceptorFn = (req, next) => {
   return next(apiRequest).pipe(
     catchError((error: HttpErrorResponse) => {
       const ehAuthPublico =
+        ehRotaEntregador ||
         req.url === API + '/auth/me' ||
         req.url === API + '/auth/login' ||
-        req.url === API + '/auth/registrar';
+        req.url === API + '/auth/registrar' ||
+        req.url.startsWith(API + '/auth/google/');
 
       if (!ehAuthPublico) {
         if (error.status === 401) {

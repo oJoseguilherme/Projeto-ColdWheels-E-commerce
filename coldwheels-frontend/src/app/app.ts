@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { AuthService } from './auth/auth.service';
 import { SidebarService } from './services/sidebar.service';
 import { I18nService } from './services/i18n.service';
+import { StoreGlobalUiComponent } from './components/loja/shared/store-global-ui/store-global-ui';
 
 @Component({
   imports: [
@@ -19,7 +20,8 @@ import { I18nService } from './services/i18n.service';
     RouterLink,
     RouterLinkActive,
     MatIconModule,
-    MatButtonModule
+    MatButtonModule,
+    StoreGlobalUiComponent
   ],
   selector: 'app-root',
   styleUrl: './app.css',
@@ -43,7 +45,9 @@ export class App implements OnInit, OnDestroy {
 
   private atualizarModoRota(url: string): void {
     const pathLimpo = url.split('?')[0].split('#')[0];
-    const ehLoja = pathLimpo === '' || pathLimpo === '/' || pathLimpo.startsWith('/loja');
+    const rotasAdmin = ['/admin', '/produtos', '/estoque', '/fornecedores', '/marcas', '/pedidos', '/administradores', '/carrinhos', '/pistas', '/clientes', '/completar-cadastro'];
+    const ehAdmin = rotasAdmin.some((r) => pathLimpo === r || pathLimpo.startsWith(r + '/'));
+    const ehLoja = !ehAdmin;
     this.isStoreRoute.set(ehLoja);
     if (ehLoja) {
       this.sidebarService.fechar();

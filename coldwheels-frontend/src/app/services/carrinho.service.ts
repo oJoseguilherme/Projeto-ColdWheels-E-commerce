@@ -8,7 +8,7 @@ import { PageResponse } from "../models/page-response.model";
     providedIn: 'root'
 })
 export class CarrinhoService {
-    private readonly apiUrl: string = 'http://localhost:8080/carrinhos';
+    private readonly apiUrl: string = '/api/carrinhos';
 
     constructor(private http: HttpClient) { }
 

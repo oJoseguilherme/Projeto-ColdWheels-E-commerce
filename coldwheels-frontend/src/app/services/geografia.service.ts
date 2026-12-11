@@ -9,7 +9,7 @@ import { Estado, Municipio } from '../models/cliente.model';
 })
 export class GeografiaService {
 
-  private readonly apiUrl = 'http://localhost:8080/geografia';
+  private readonly apiUrl = '/api/geografia';
 
   constructor(private readonly http: HttpClient) {}
 

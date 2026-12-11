@@ -7,7 +7,7 @@ import { Categoria } from '../models/categoria.model';
   providedIn: 'root'
 })
 export class CategoriaService {
-  private readonly apiUrl: string = 'http://localhost:8080/categorias';
+  private readonly apiUrl: string = '/api/categorias';
 
   constructor(private http: HttpClient) {}
 

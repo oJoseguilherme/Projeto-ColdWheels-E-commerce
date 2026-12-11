@@ -1,10 +1,11 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, of, tap } from 'rxjs';
+import { catchError, firstValueFrom, of, tap, throwError } from 'rxjs';
 import { Cliente, ClienteRequest } from '../models/cliente.model';
+import { API_BASE_URL } from '../config/api.config';
 
-export const API = 'http://localhost:8080';
+export const API = API_BASE_URL;
 
 export interface Sessao {
   autenticado: boolean;
@@ -115,6 +116,80 @@ export class AuthService {
     return this.http.post<AuthResponse>(API + '/auth/registrar', { nome, email, senha }).pipe(
       tap((res) => this.aplicarAutenticacao(res))
     );
+  }
+
+  async iniciarLoginGoogle(): Promise<void> {
+    if (typeof window === 'undefined' || !window.crypto?.subtle) {
+      throw new Error('Seu navegador não suporta PKCE/WebCrypto em contexto seguro.');
+    }
+    const codeVerifier = this.gerarStringAleatoria(48);
+    const state = this.gerarStringAleatoria(24);
+    const codeChallenge = await this.gerarCodeChallenge(codeVerifier);
+    const redirectUri = `${window.location.origin}/auth/callback`;
+
+    sessionStorage.setItem('cw_google_pkce_verifier', codeVerifier);
+    sessionStorage.setItem('cw_google_pkce_state', state);
+    sessionStorage.setItem('cw_google_pkce_redirect', redirectUri);
+    if (this.urlRetorno) {
+      sessionStorage.setItem('cw_google_return_url', this.urlRetorno);
+    }
+
+    const params = new HttpParams()
+      .set('codeChallenge', codeChallenge)
+      .set('state', state)
+      .set('redirectUri', redirectUri);
+
+    const res = await firstValueFrom(
+      this.http.get<{ url: string; configurado: boolean }>(API + '/auth/google/url', { params })
+    );
+    window.location.href = res.url;
+  }
+
+  concluirLoginGoogle(code: string, state: string) {
+    if (typeof sessionStorage === 'undefined') {
+      return throwError(() => new Error('Sessão de navegador indisponível.'));
+    }
+    const expectedState = sessionStorage.getItem('cw_google_pkce_state');
+    const codeVerifier = sessionStorage.getItem('cw_google_pkce_verifier');
+    const redirectUri = sessionStorage.getItem('cw_google_pkce_redirect') || `${window.location.origin}/auth/callback`;
+
+    sessionStorage.removeItem('cw_google_pkce_state');
+    sessionStorage.removeItem('cw_google_pkce_verifier');
+    sessionStorage.removeItem('cw_google_pkce_redirect');
+
+    if (!expectedState || !codeVerifier || expectedState !== state) {
+      return throwError(() => new Error('Validação de segurança (state/PKCE) inválida. Tente entrar novamente.'));
+    }
+
+    const retornoSalvo = sessionStorage.getItem('cw_google_return_url');
+    if (retornoSalvo) {
+      this.urlRetorno = retornoSalvo;
+      sessionStorage.removeItem('cw_google_return_url');
+    }
+
+    return this.http
+      .post<AuthResponse>(API + '/auth/google/callback', { code, codeVerifier, redirectUri })
+      .pipe(tap((res) => this.aplicarAutenticacao(res)));
+  }
+
+  private gerarStringAleatoria(bytesLen: number): string {
+    const bytes = new Uint8Array(bytesLen);
+    window.crypto.getRandomValues(bytes);
+    return this.base64Url(bytes);
+  }
+
+  private async gerarCodeChallenge(verifier: string): Promise<string> {
+    const data = new TextEncoder().encode(verifier);
+    const digest = await window.crypto.subtle.digest('SHA-256', data);
+    return this.base64Url(new Uint8Array(digest));
+  }
+
+  private base64Url(bytes: Uint8Array): string {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   }
 
   logout(): void {

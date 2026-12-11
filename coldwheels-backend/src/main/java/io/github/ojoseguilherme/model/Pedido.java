@@ -24,6 +24,15 @@ public class Pedido extends DefaultEntity {
     @JoinColumn(name = "id_cliente")
     private Cliente cliente;
 
+    @Column(name = "keycloak_subject", length = 128)
+    private String keycloakSubject;
+
+    @Column(name = "nome_comprador", length = 120)
+    private String nomeComprador;
+
+    @Column(name = "email_comprador", length = 254)
+    private String emailComprador;
+
     @Column(length = 20, nullable = false)
     private String status; // 'PENDENTE', 'PAGO', 'ENVIADO', 'ENTREGUE', 'CANCELADO'
 
@@ -47,6 +56,30 @@ public class Pedido extends DefaultEntity {
 
     public void setCliente(Cliente cliente) {
         this.cliente = cliente;
+    }
+
+    public String getKeycloakSubject() {
+        return keycloakSubject;
+    }
+
+    public void setKeycloakSubject(String keycloakSubject) {
+        this.keycloakSubject = keycloakSubject;
+    }
+
+    public String getNomeComprador() {
+        return nomeComprador;
+    }
+
+    public void setNomeComprador(String nomeComprador) {
+        this.nomeComprador = nomeComprador;
+    }
+
+    public String getEmailComprador() {
+        return emailComprador;
+    }
+
+    public void setEmailComprador(String emailComprador) {
+        this.emailComprador = emailComprador;
     }
 
     public String getStatus() {

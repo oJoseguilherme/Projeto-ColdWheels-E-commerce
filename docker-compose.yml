@@ -26,6 +26,8 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${CW_KC_ADMIN_PASSWORD:?Execute o script de configuracao indicado no README}
       CW_OIDC_SECRET: ${CW_OIDC_SECRET:?Configure o segredo OIDC}
       CW_ADMIN_PASSWORD: ${CW_ADMIN_PASSWORD:?Configure a senha inicial do administrador da loja}
+      CW_GOOGLE_CLIENT_ID: ${CW_GOOGLE_CLIENT_ID:-}
+      CW_GOOGLE_CLIENT_SECRET: ${CW_GOOGLE_CLIENT_SECRET:-}
     volumes:
       - keycloak_data:/opt/keycloak/data
       - ./keycloak/coldwheels-realm.json:/opt/keycloak/data/import/coldwheels-realm.json:ro

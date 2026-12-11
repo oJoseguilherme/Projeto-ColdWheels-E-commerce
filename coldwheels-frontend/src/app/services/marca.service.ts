@@ -10,7 +10,7 @@ export type { Marca, ResumoMarcas };
   providedIn: 'root'
 })
 export class MarcaService {
-  private readonly apiUrl = 'http://localhost:8080/marcas';
+  private readonly apiUrl = '/api/marcas';
 
   constructor(private readonly http: HttpClient) {}
 
