@@ -22,6 +22,13 @@ import { CartService } from '../../../services/cart.service';
 import { I18nService, IdiomaOpcao } from '../../../services/i18n.service';
 import { ProdutoLoja, StoreConsumerService } from '../../../services/store-consumer.service';
 
+export interface SugestaoTermo {
+  termo: string;
+  antes: string;
+  match: string;
+  depois: string;
+}
+
 @Component({
   selector: 'app-store-header',
   standalone: true,
@@ -41,6 +48,7 @@ export class StoreHeaderComponent implements AfterViewInit {
   @ViewChild('langTrigger') langTriggerRef?: ElementRef<HTMLButtonElement>;
   @ViewChild('langMenu') langMenuRef?: ElementRef<HTMLDivElement>;
   @ViewChild('langGroup') langGroupRef?: ElementRef<HTMLDivElement>;
+  @ViewChild('searchBoxRef') searchBoxRef?: ElementRef<HTMLFormElement>;
   @ViewChildren('navLinkEl') navLinkEls?: QueryList<ElementRef<HTMLAnchorElement>>;
 
   @Input() termoBusca = '';
@@ -90,6 +98,14 @@ export class StoreHeaderComponent implements AfterViewInit {
   @HostListener('window:resize')
   onWindowResize(): void {
     this.atualizarPosicaoLamp(this.abaAtiva());
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    const box = this.searchBoxRef?.nativeElement;
+    if (box && !box.contains(event.target as Node)) {
+      this.sugestoesAbertas.set(false);
+    }
   }
 
   private atualizarPosicaoLamp(secao: string): void {
@@ -231,18 +247,46 @@ export class StoreHeaderComponent implements AfterViewInit {
     }
   }
 
-  sugestoesBusca(): ProdutoLoja[] {
-    const q = this.termoBusca.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return this.consumer
-      .produtos()
-      .filter((p) => `${p.nome} ${p.categoriaNome} ${p.marca}`.toLowerCase().includes(q))
-      .slice(0, 5);
+  sugestoesTermos(): SugestaoTermo[] {
+    const q = this.termoBusca.trim();
+    if (q.length < 1) return [];
+    const qLower = q.toLowerCase();
+
+    const candidatos = new Set<string>();
+    for (const p of this.consumer.produtos()) {
+      if (p.marca) candidatos.add(p.marca);
+      if (p.categoriaNome) candidatos.add(p.categoriaNome);
+      if (p.nome) candidatos.add(p.nome);
+      if (p.colecao) candidatos.add(p.colecao);
+    }
+
+    // Prioriza termos que começam com o que foi digitado, depois os que contêm
+    const lista = Array.from(candidatos)
+      .filter((t) => t.toLowerCase().includes(qLower))
+      .sort((a, b) => {
+        const aStarts = a.toLowerCase().startsWith(qLower) ? 0 : 1;
+        const bStarts = b.toLowerCase().startsWith(qLower) ? 0 : 1;
+        if (aStarts !== bStarts) return aStarts - bStarts;
+        return a.length - b.length;
+      })
+      .slice(0, 6);
+
+    return lista.map((termo) => {
+      const idx = termo.toLowerCase().indexOf(qLower);
+      if (idx < 0) {
+        return { termo, antes: '', match: '', depois: termo };
+      }
+      return {
+        termo,
+        antes: termo.slice(0, idx),
+        match: termo.slice(idx, idx + q.length),
+        depois: termo.slice(idx + q.length)
+      };
+    });
   }
 
   onBuscar(): void {
-    this.termoBuscaChange.emit(this.termoBusca);
-    this.sugestoesAbertas.set(this.termoBusca.trim().length >= 2);
+    this.sugestoesAbertas.set(this.termoBusca.trim().length >= 1);
   }
 
   onSubmitBusca(): void {
@@ -252,15 +296,16 @@ export class StoreHeaderComponent implements AfterViewInit {
     void this.router.navigate(['/loja/busca'], { queryParams: q ? { q } : {} });
   }
 
-  abrirSugestao(p: ProdutoLoja): void {
+  selecionarSugestaoTermo(termo: string): void {
+    this.termoBusca = termo;
     this.sugestoesAbertas.set(false);
-    void this.router.navigate(['/loja/produto', p.tipoSlug, p.id]);
+    this.termoBuscaChange.emit(termo);
+    void this.router.navigate(['/loja/busca'], { queryParams: { q: termo } });
   }
 
   limparBusca(): void {
     this.termoBusca = '';
     this.sugestoesAbertas.set(false);
-    this.termoBuscaChange.emit('');
   }
 
   onLogoClick(event: Event): void {

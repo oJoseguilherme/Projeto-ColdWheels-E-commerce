@@ -32,6 +32,28 @@ services:
       - keycloak_data:/opt/keycloak/data
       - ./keycloak/coldwheels-realm.json:/opt/keycloak/data/import/coldwheels-realm.json:ro
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: coldwheels-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-coldwheels}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-coldwheels123}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: coldwheels-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
 volumes:
   keycloak_data:
   rustfs_data:
+  rabbitmq_data:

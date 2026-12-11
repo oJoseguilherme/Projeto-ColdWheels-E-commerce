@@ -6,9 +6,11 @@ import java.util.Map;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import io.github.ojoseguilherme.dto.ClienteRequestDTO;
+import io.github.ojoseguilherme.model.PerfilUsuario;
 import io.github.ojoseguilherme.repository.ClienteRepository;
 import io.github.ojoseguilherme.security.KeycloakAdminService;
 import io.github.ojoseguilherme.service.ClienteService;
+import io.github.ojoseguilherme.service.VerificacaoService;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
@@ -39,6 +41,7 @@ public class AuthResource {
     @Inject ClienteRepository clientes;
     @Inject ClienteService clienteService;
     @Inject KeycloakAdminService keycloak;
+    @Inject VerificacaoService verificacaoService;
 
     public record Sessao(
             boolean autenticado,
@@ -50,7 +53,8 @@ public class AuthResource {
 
     public record LoginRequest(
             @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") String email,
-            @NotBlank(message = "Informe a senha.") String senha) {}
+            @NotBlank(message = "Informe a senha.") String senha,
+            String codigo2fa) {}
 
     public record RegistroRequest(
             @NotBlank(message = "Informe seu nome.") String nome,
@@ -61,7 +65,13 @@ public class AuthResource {
                 regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
                 message = "A senha deve conter pelo menos 1 letra maiúscula, 1 minúscula e 1 número."
             )
-            String senha) {}
+            String senha,
+            String codigo2fa) {}
+
+    public record Desafio2FAResponse(
+            boolean requer2fa,
+            String emailMascarado,
+            String mensagem) {}
 
     public record RefreshRequest(@NotBlank(message = "Refresh token obrigatório.") String refreshToken) {}
 
@@ -85,6 +95,37 @@ public class AuthResource {
     public Response login(@Valid @NotNull LoginRequest req) {
         var tokens = keycloak.autenticar(req.email(), req.senha());
         var sessao = montarSessao(tokens.accessToken());
+
+        String emailNorm = req.email().trim().toLowerCase();
+        PerfilUsuario perfil = PerfilUsuario.buscarPorSubject(sessao.subject());
+        boolean exigir2fa = perfil == null || perfil.twoFactorAtivo;
+
+        if (exigir2fa) {
+            if (req.codigo2fa() == null || req.codigo2fa().isBlank()) {
+                // Invalida o token temporário antes do 2FA ser concluído
+                if (tokens.refreshToken() != null && !tokens.refreshToken().isBlank()) {
+                    try { keycloak.encerrarSessao(tokens.refreshToken()); } catch (Exception ignored) {}
+                }
+                String emailDestino = (perfil != null && perfil.emailComunicacao != null && !perfil.emailComunicacao.isBlank())
+                        ? perfil.emailComunicacao
+                        : emailNorm;
+                verificacaoService.gerarEEnviarCodigo(
+                        emailNorm,
+                        emailDestino,
+                        "EMAIL",
+                        "LOGIN_2FA",
+                        sessao.nome(),
+                        null);
+                return Response.status(Response.Status.ACCEPTED)
+                        .entity(new Desafio2FAResponse(
+                                true,
+                                VerificacaoService.mascararEmail(emailDestino),
+                                "Enviamos um código de 6 dígitos para o seu e-mail."))
+                        .build();
+            }
+            verificacaoService.validarCodigo(emailNorm, "LOGIN_2FA", req.codigo2fa());
+        }
+
         return Response.ok(new AuthResponse(
                 tokens.accessToken(),
                 tokens.refreshToken(),
@@ -122,9 +163,44 @@ public class AuthResource {
     @PermitAll
     @Transactional
     public Response registrar(@Valid @NotNull RegistroRequest req) {
+        String emailNorm = req.email().trim().toLowerCase();
+        if (req.codigo2fa() == null || req.codigo2fa().isBlank()) {
+            verificacaoService.gerarEEnviarCodigo(
+                    emailNorm,
+                    emailNorm,
+                    "EMAIL",
+                    "REGISTRO_2FA",
+                    req.nome().trim(),
+                    null);
+            return Response.status(Response.Status.ACCEPTED)
+                    .entity(new Desafio2FAResponse(
+                            true,
+                            VerificacaoService.mascararEmail(emailNorm),
+                            "Enviamos um código de 6 dígitos para confirmar seu e-mail."))
+                    .build();
+        }
+
+        verificacaoService.validarCodigo(emailNorm, "REGISTRO_2FA", req.codigo2fa());
+
         keycloak.criarUsuario(req.nome(), req.email(), req.senha(), "CLIENTE");
         var tokens = keycloak.autenticar(req.email(), req.senha());
         var sessao = montarSessao(tokens.accessToken());
+
+        if (PerfilUsuario.buscarPorSubject(sessao.subject()) == null) {
+            PerfilUsuario perfil = new PerfilUsuario();
+            perfil.keycloakSubject = sessao.subject();
+            perfil.nomeCompleto = req.nome().trim();
+            perfil.nomePreferencia = req.nome().trim();
+            perfil.emailComunicacao = emailNorm;
+            perfil.nomeUsuario = emailNorm.contains("@")
+                    ? emailNorm.substring(0, emailNorm.indexOf('@')).toUpperCase()
+                    : "COLECIONADOR";
+            perfil.nomeVerificado = true;
+            perfil.emailVerificado = true;
+            perfil.twoFactorAtivo = true;
+            perfil.persist();
+        }
+
         return Response.status(Response.Status.CREATED).entity(new AuthResponse(
                 tokens.accessToken(),
                 tokens.refreshToken(),

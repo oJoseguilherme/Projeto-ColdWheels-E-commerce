@@ -127,7 +127,7 @@ export const routes: Routes = [
   // 7. Pedidos e acompanhamento
   { path: 'meus-pedidos', component: StoreOrdersComponent, title: 'Meus Pedidos — ColdWheels' },
   { path: 'meus-pedidos/:id', component: StoreOrdersComponent, title: 'Detalhes do Pedido — ColdWheels' },
-  { path: 'rastrear/:pedidoId', component: StoreLiveTrackingPageComponent, canActivate: [acesso], data: { acesso: 'catalogo' }, title: 'Rastreamento em Tempo Real — ColdWheels' },
+  { path: 'rastrear/:pedidoId', component: StoreLiveTrackingPageComponent, canActivate: [acesso], data: { acesso: 'autenticado' }, title: 'Rastreamento em Tempo Real — ColdWheels' },
   { path: 'entrega/:token', component: EntregaEntregadorComponent, title: 'Entrega em Andamento — ColdWheels' },
 
   // 8. Pós-venda

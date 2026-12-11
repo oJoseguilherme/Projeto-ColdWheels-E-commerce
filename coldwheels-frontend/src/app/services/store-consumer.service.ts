@@ -64,7 +64,7 @@ export interface CartaoSalvoSimulado {
 }
 
 export interface OpcaoFrete {
-  id: 'economico' | 'expresso' | 'full';
+  id: 'gratis' | 'economico' | 'expresso' | 'full';
   nome: string;
   prazo: string;
   valor: number;
@@ -239,7 +239,11 @@ export class StoreConsumerService {
   readonly cepFrete = signal<string>('');
   readonly freteSelecionado = signal<OpcaoFrete | null>(null);
 
-  readonly enderecos = signal<EnderecoCliente[]>(this.ler(KEY_ENDERECOS, this.enderecosIniciais()));
+  readonly enderecos = signal<EnderecoCliente[]>(
+    this.ler<EnderecoCliente[]>(KEY_ENDERECOS, []).filter(
+      (e) => !((e.id === 'end-1' || e.id === 'end-2') && e.destinatario === 'Cliente ColdWheels')
+    )
+  );
   readonly cartoes = signal<CartaoSalvoSimulado[]>(this.ler(KEY_CARTOES, this.cartoesIniciais()));
   readonly pedidos = signal<PedidoCliente[]>(this.ler(KEY_PEDIDOS, this.pedidosIniciais()));
   readonly solicitacoes = signal<SolicitacaoPosVenda[]>(this.ler(KEY_POSVENDA, this.solicitacoesIniciais()));
@@ -413,34 +417,24 @@ export class StoreConsumerService {
     this.cupomAtivo.set(null);
   }
 
-  simularFrete(cep: string, subtotal: number): OpcaoFrete[] {
-    const digits = cep.replace(/\D/g, '');
-    this.cepFrete.set(digits);
-    const regioes = Number(digits.charAt(0) || '7');
-    const fator = regioes <= 3 ? 0 : regioes <= 6 ? 4 : 7;
-    const cupomGratis = Boolean(this.cupomAtivo()?.freteGratis) || subtotal >= 249;
+  simularFrete(cep: string, _subtotal: number): OpcaoFrete[] {
+    const digits = (cep || '').replace(/\D/g, '');
+    if (digits) this.cepFrete.set(digits);
 
     return [
       {
-        id: 'economico',
-        nome: 'Entrega Econômica ColdWheels',
-        prazo: `${5 + Math.floor(fator / 2)} a ${8 + Math.floor(fator / 2)} dias úteis`,
-        valor: cupomGratis ? 0 : 14.9 + fator,
-        descricao: cupomGratis ? 'Frete grátis aplicado para seu pedido' : 'Envio rastreado com embalagem reforçada'
+        id: 'gratis',
+        nome: 'Entrega Padrão — Frete Grátis',
+        prazo: '5 a 7 dias úteis',
+        valor: 0,
+        descricao: 'Frete grátis ColdWheels com embalagem reforçada e rastreamento ao vivo'
       },
       {
         id: 'expresso',
-        nome: 'Entrega Expressa',
-        prazo: `${2 + Math.floor(fator / 3)} a ${4 + Math.floor(fator / 3)} dias úteis`,
-        valor: cupomGratis ? 9.9 : 26.9 + fator,
-        descricao: 'Prioridade na expedição e entrega aérea'
-      },
-      {
-        id: 'full',
-        nome: 'ColdWheels Full ⚡',
-        prazo: 'Chega em até 2 dias úteis',
-        valor: cupomGratis ? 0 : 19.9 + fator,
-        descricao: 'Sai direto do centro de distribuição ColdWheels'
+        nome: 'Entrega Expressa (3 dias mais rápido)',
+        prazo: '2 a 4 dias úteis',
+        valor: 19.99,
+        descricao: 'Chega 3 dias úteis mais rápido com prioridade na expedição'
       }
     ];
   }

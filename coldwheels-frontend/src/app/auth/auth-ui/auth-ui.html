@@ -23,7 +23,64 @@
     }
 
     <div class="auth-ui-form-box">
-      @if (isSignIn()) {
+      @if (etapa2fa()) {
+        <form class="auth-ui-form" (ngSubmit)="confirmarCodigo2fa()" autocomplete="off">
+          <header class="auth-ui-header">
+            <img
+              src="/api/arquivos/assets/coldwheels-sidebar-logo.webp"
+              alt="ColdWheels"
+              class="auth-ui-logo"
+            />
+            <h1>Verificação em dois fatores</h1>
+            <p>
+              Enviamos um código de 6 dígitos para <strong>{{ emailMascarado2fa() }}</strong>.
+            </p>
+          </header>
+
+          <div class="auth-ui-fields">
+            <div class="auth-ui-field">
+              <label for="auth-2fa-code">Código de verificação (6 dígitos)</label>
+              <input
+                id="auth-2fa-code"
+                name="codigo2fa"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                [(ngModel)]="codigo2fa"
+                placeholder="000000"
+                style="text-align:center;font-size:1.45rem;letter-spacing:0.45em;font-weight:800;"
+                required
+              />
+              <small style="color:#94a3b8;font-size:0.78rem;text-align:center;margin-top:4px;">
+                Válido por 5 minutos · Enviado via fila RabbitMQ
+              </small>
+            </div>
+
+            @if (mensagemInfo()) {
+              <p style="margin:0;padding:10px 12px;border-radius:10px;background:rgba(14,165,233,0.14);color:#bae6fd;font-size:0.84rem;text-align:center;">
+                {{ mensagemInfo() }}
+              </p>
+            }
+
+            @if (mensagemErro()) {
+              <p class="auth-ui-error" role="alert">{{ mensagemErro() }}</p>
+            }
+
+            <button type="submit" class="auth-ui-submit" [disabled]="enviando()">
+              {{ enviando() ? 'Validando código...' : 'Confirmar e continuar' }}
+            </button>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+              <button type="button" (click)="voltarDo2fa()" style="border:none;background:transparent;color:#94a3b8;font-size:0.84rem;cursor:pointer;">
+                ← Voltar
+              </button>
+              <button type="button" (click)="reenviarCodigo2fa()" [disabled]="enviando()" style="border:none;background:transparent;color:#7dd3fc;font-size:0.84rem;font-weight:700;cursor:pointer;">
+                Reenviar código
+              </button>
+            </div>
+          </div>
+        </form>
+      } @else if (isSignIn()) {
         <form class="auth-ui-form" (ngSubmit)="entrar()" autocomplete="on">
           <header class="auth-ui-header">
             <img

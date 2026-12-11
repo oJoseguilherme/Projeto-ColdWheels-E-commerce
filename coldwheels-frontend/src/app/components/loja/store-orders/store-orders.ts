@@ -60,16 +60,80 @@ import { catchError, of } from 'rxjs';
               </span>
             </header>
 
-            <!-- Barra de progresso dos estados -->
+            <!-- Pista de corrida de progresso dos estados -->
             @if (ped.status !== 'CANCELADO' && ped.status !== 'PROBLEMA_ENTREGA') {
-              <ol class="cw-progress-bar">
-                @for (st of etapasProgresso; track st.etapa) {
-                  <li [class.done]="statusInfo[ped.status].etapa >= st.etapa">
-                    <span>{{ st.etapa }}</span>
-                    <small>{{ st.label }}</small>
-                  </li>
-                }
-              </ol>
+              <div class="cw-racetrack-wrap" role="region" aria-label="Progresso da entrega na pista">
+                <div class="cw-racetrack">
+                  <!-- Zebras superior e inferior -->
+                  <div class="cw-curb cw-curb-top" aria-hidden="true"></div>
+                  <div class="cw-curb cw-curb-bottom" aria-hidden="true"></div>
+
+                  <!-- Linha de START antes de Aguardando -->
+                  <div class="cw-gate cw-gate-start" aria-hidden="true">
+                    <span class="cw-gate-tag">START</span>
+                    <span class="cw-checkered-line"></span>
+                  </div>
+
+                  <!-- Linha de FINISH no Entregue -->
+                  <div class="cw-gate cw-gate-finish" aria-hidden="true">
+                    <span class="cw-gate-tag">FINISH</span>
+                    <span class="cw-checkered-line"></span>
+                  </div>
+
+                  <!-- Faixa central tracejada do asfalto -->
+                  <div class="cw-road-dashes" aria-hidden="true"></div>
+
+                  <!-- Rastro de progresso azul-gelo -->
+                  <div
+                    class="cw-road-progress"
+                    [style.width.%]="posicaoCarrinho(ped.status)"
+                    aria-hidden="true"
+                  ></div>
+
+                  <!-- Carrinho ColdWheels correndo no meio dos estados -->
+                  <div
+                    class="cw-race-car"
+                    [style.left.%]="posicaoCarrinho(ped.status)"
+                    [title]="'Status atual: ' + statusInfo[ped.status].label"
+                  >
+                    <svg viewBox="0 0 88 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <!-- Rastro de vento / nitro -->
+                      <path d="M2 18 H12" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+                      <path d="M5 23 H14" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+                      <!-- Sombra sob o carro -->
+                      <ellipse cx="48" cy="33" rx="31" ry="3.5" fill="rgba(0,0,0,0.45)"/>
+                      <!-- Carroceria esportiva ColdWheels -->
+                      <path d="M16 25 L19 16 L31 14 L42 7 L61 7 L73 14 L82 17 C84 18 85 20 85 23 L83 27 L16 27 Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.4"/>
+                      <!-- Faixa de corrida branca -->
+                      <path d="M20 20 H82" stroke="#ffffff" stroke-width="2" opacity="0.9"/>
+                      <!-- Vidros escuros -->
+                      <path d="M35 14 L43 9 H58 L67 14 Z" fill="#0f172a"/>
+                      <!-- Aerofólio traseiro -->
+                      <path d="M14 14 L21 15 L19 19 L14 17 Z" fill="#0284c7" stroke="#bae6fd" stroke-width="1"/>
+                      <!-- Farol dianteiro brilhante -->
+                      <ellipse cx="83" cy="20" rx="2.5" ry="2" fill="#fef08a"/>
+                      <!-- Rodas -->
+                      <circle cx="30" cy="27" r="6.5" fill="#0f172a" stroke="#cbd5e1" stroke-width="2"/>
+                      <circle cx="30" cy="27" r="2.2" fill="#38bdf8"/>
+                      <circle cx="69" cy="27" r="6.5" fill="#0f172a" stroke="#cbd5e1" stroke-width="2"/>
+                      <circle cx="69" cy="27" r="2.2" fill="#38bdf8"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <!-- Checkpoints numerados abaixo da pista -->
+                <ol class="cw-progress-bar">
+                  @for (st of etapasProgresso; track st.etapa) {
+                    <li
+                      [class.done]="statusInfo[ped.status].etapa >= st.etapa"
+                      [class.current]="statusInfo[ped.status].etapa === st.etapa"
+                    >
+                      <span>{{ st.etapa }}</span>
+                      <small>{{ st.label }}</small>
+                    </li>
+                  }
+                </ol>
+              </div>
             } @else if (ped.status === 'PROBLEMA_ENTREGA') {
               <div class="cw-alert-banner warn">
                 <mat-icon>report_problem</mat-icon>
@@ -323,8 +387,123 @@ import { catchError, of } from 'rxjs';
     .cw-det-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
     .cw-det-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
     .cw-det-head p { margin: 0; color: #64748b; font-size: 0.9rem; }
+    /* Pista de corrida do progresso do pedido */
+    .cw-racetrack-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 6px 0 4px;
+    }
+    .cw-racetrack {
+      position: relative;
+      height: 76px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 50%, #1e293b 100%);
+      border: 1px solid #334155;
+      overflow: hidden;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.45), 0 6px 18px -8px rgba(15, 23, 42, 0.35);
+    }
+    .cw-curb {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: repeating-linear-gradient(
+        90deg,
+        #0284c7 0px,
+        #0284c7 14px,
+        #f8fafc 14px,
+        #f8fafc 28px
+      );
+      opacity: 0.92;
+      z-index: 2;
+    }
+    .cw-curb-top { top: 0; }
+    .cw-curb-bottom { bottom: 0; }
+    .cw-road-dashes {
+      position: absolute;
+      left: 48px;
+      right: 48px;
+      top: 50%;
+      height: 3px;
+      transform: translateY(-50%);
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(226, 232, 240, 0.55) 0px,
+        rgba(226, 232, 240, 0.55) 16px,
+        transparent 16px,
+        transparent 32px
+      );
+      z-index: 1;
+    }
+    .cw-road-progress {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      height: 5px;
+      transform: translateY(-50%);
+      background: linear-gradient(90deg, #38bdf8 0%, #0ea5e9 75%, #7dd3fc 100%);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+      border-radius: 0 999px 999px 0;
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 2;
+    }
+    .cw-gate {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      z-index: 3;
+    }
+    .cw-gate-start { left: 10px; }
+    .cw-gate-finish { right: 10px; flex-direction: row-reverse; }
+    .cw-checkered-line {
+      width: 12px;
+      height: 100%;
+      background-image: conic-gradient(#0f172a 90deg, #ffffff 90deg 180deg, #0f172a 180deg 270deg, #ffffff 270deg);
+      background-size: 8px 8px;
+      border-radius: 2px;
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+    }
+    .cw-gate-tag {
+      font-size: 0.62rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #ffffff;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      line-height: 1;
+    }
+    .cw-gate-start .cw-gate-tag { border-color: #38bdf8; color: #7dd3fc; }
+    .cw-gate-finish .cw-gate-tag { border-color: #34d399; color: #6ee7b7; }
+    .cw-race-car {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -52%);
+      width: 72px;
+      height: 32px;
+      z-index: 4;
+      transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 4px 8px rgba(14, 165, 233, 0.45));
+      animation: cwCarIdle 1.4s ease-in-out infinite;
+    }
+    .cw-race-car svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    @keyframes cwCarIdle {
+      0%, 100% { transform: translate(-50%, -52%); }
+      50% { transform: translate(-50%, -56%); }
+    }
     .cw-progress-bar {
-      list-style: none; padding: 0; margin: 0;
+      list-style: none; padding: 0 22px; margin: 0;
       display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
     }
     .cw-progress-bar li {
@@ -337,6 +516,9 @@ import { catchError, of } from 'rxjs';
     }
     .cw-progress-bar li.done { color: #0369a1; font-weight: 700; }
     .cw-progress-bar li.done span { background: #0284c7; color: #fff; }
+    .cw-progress-bar li.current span {
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.32);
+    }
     .cw-alert-banner {
       display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 10px; font-size: 0.9rem;
     }
@@ -518,6 +700,22 @@ export class StoreOrdersComponent implements OnInit, OnDestroy {
 
   imprimirDoc(): void {
     if (typeof window !== 'undefined') window.print();
+  }
+
+  posicaoCarrinho(status: StatusPedido): number {
+    const etapa = this.statusInfo[status]?.etapa ?? 1;
+    // Posiciona o carrinho entre o estado atual e o próximo (no meio dos estados),
+    // cruzando a linha FINISH ao atingir a etapa 7 (Entregue).
+    const mapa: Record<number, number> = {
+      1: 15,
+      2: 28,
+      3: 41,
+      4: 54,
+      5: 67,
+      6: 80,
+      7: 91
+    };
+    return mapa[etapa] ?? 15;
   }
 
   formatar(v: number): string {

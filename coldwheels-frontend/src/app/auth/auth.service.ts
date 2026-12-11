@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, firstValueFrom, of, tap, throwError } from 'rxjs';
+import { catchError, finalize, firstValueFrom, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { Cliente, ClienteRequest } from '../models/cliente.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -22,6 +22,14 @@ export interface AuthResponse {
   expiresIn: number;
   sessao: Sessao;
 }
+
+export interface Desafio2FAResponse {
+  requer2fa: true;
+  emailMascarado: string;
+  mensagem: string;
+}
+
+export type AuthResultado = AuthResponse | Desafio2FAResponse;
 
 interface StoredTokens {
   accessToken: string;
@@ -53,6 +61,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private acaoPendente: (() => void) | null = null;
   private urlRetorno: string | null = null;
+  private refreshEmAndamento$: Observable<AuthResponse | null> | null = null;
 
   private readonly _modalAberto = signal<boolean>(false);
   private readonly _mensagemModal = signal<string>('');
@@ -106,15 +115,23 @@ export class AuthService {
     this.acaoPendente = null;
   }
 
-  login(email: string, senha: string) {
-    return this.http.post<AuthResponse>(API + '/auth/login', { email, senha }).pipe(
-      tap((res) => this.aplicarAutenticacao(res))
+  login(email: string, senha: string, codigo2fa?: string) {
+    return this.http.post<AuthResultado>(API + '/auth/login', { email, senha, codigo2fa }).pipe(
+      tap((res) => {
+        if ('accessToken' in res) {
+          this.aplicarAutenticacao(res);
+        }
+      })
     );
   }
 
-  registrar(nome: string, email: string, senha: string) {
-    return this.http.post<AuthResponse>(API + '/auth/registrar', { nome, email, senha }).pipe(
-      tap((res) => this.aplicarAutenticacao(res))
+  registrar(nome: string, email: string, senha: string, codigo2fa?: string) {
+    return this.http.post<AuthResultado>(API + '/auth/registrar', { nome, email, senha, codigo2fa }).pipe(
+      tap((res) => {
+        if ('accessToken' in res) {
+          this.aplicarAutenticacao(res);
+        }
+      })
     );
   }
 
@@ -202,30 +219,70 @@ export class AuthService {
     }
   }
 
+  renovarSessao(): Observable<AuthResponse | null> {
+    if (this.refreshEmAndamento$) {
+      return this.refreshEmAndamento$;
+    }
+    const refreshToken = this.getRefreshToken();
+    if (!refreshToken) {
+      this.limparSessaoLocal();
+      return of(null);
+    }
+
+    this.refreshEmAndamento$ = this.http
+      .post<AuthResponse>(API + '/auth/refresh', { refreshToken })
+      .pipe(
+        tap((res) => this.aplicarAutenticacao(res)),
+        catchError(() => {
+          this.limparSessaoLocal();
+          return of(null);
+        }),
+        finalize(() => {
+          this.refreshEmAndamento$ = null;
+        }),
+        shareReplay(1)
+      );
+
+    return this.refreshEmAndamento$;
+  }
+
   carregar() {
     if (!this.getAccessToken()) {
+      if (this.getRefreshToken()) {
+        return this.renovarSessao().pipe(
+          map((res) => res?.sessao ?? visitante)
+        );
+      }
       this.sessao.set(visitante);
       this.indisponivel.set(false);
       return of(visitante);
     }
     return this.http.get<Sessao>(API + '/auth/me').pipe(
-      tap((s) => {
+      switchMap((s) => {
         if (s.autenticado) {
           this.sessao.set(s);
           this.atualizarSessaoStorage(s);
-        } else {
-          this.limparSessaoLocal();
+          this.indisponivel.set(false);
+          return of(s);
         }
-        this.indisponivel.set(false);
+        return this.renovarSessao().pipe(
+          map((res) => {
+            this.indisponivel.set(false);
+            return res?.sessao ?? visitante;
+          })
+        );
       }),
       catchError((error: HttpErrorResponse) => {
         if (error.status === 401) {
-          this.limparSessaoLocal();
-          this.indisponivel.set(false);
-        } else {
-          this.indisponivel.set(true);
+          return this.renovarSessao().pipe(
+            map((res) => {
+              this.indisponivel.set(false);
+              return res?.sessao ?? visitante;
+            })
+          );
         }
-        return of(visitante);
+        this.indisponivel.set(true);
+        return of(this.sessao());
       })
     );
   }
