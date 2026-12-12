@@ -24,7 +24,7 @@ public class FluxoGoogle {
     private static final int LIMITE = 1024;
 
     public record Autorizacao(String desafio, String titular, String redirectUri) {}
-    public record Revisao(String desafio, String titular, TokenPayload tokens, PerfilGoogle perfil) {}
+    public record Revisao(String desafio, String titular, TokenPayload tokens, PerfilGoogle perfil, boolean novoCadastro) {}
     private record Etapa<T>(T dados, Instant expiraEm) {}
     private final Map<String, Etapa<Autorizacao>> autorizacoes = new HashMap<>();
     private final Map<String, Etapa<Revisao>> revisoes = new HashMap<>();

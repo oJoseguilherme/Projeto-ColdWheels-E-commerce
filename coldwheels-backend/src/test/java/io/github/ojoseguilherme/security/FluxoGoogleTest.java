@@ -27,7 +27,7 @@ class FluxoGoogleTest {
         var fluxo = new FluxoGoogle();
         var revisao = new FluxoGoogle.Revisao(DESAFIO, null,
                 new KeycloakAdminService.TokenPayload("token", "refresh", 300),
-                new KeycloakAdminService.PerfilGoogle("Nome", null));
+                new KeycloakAdminService.PerfilGoogle("Nome", null), true);
         String id = fluxo.revisar(revisao);
         assertThrows(WebApplicationException.class, () -> fluxo.concluir(id, "outro-verificador", null));
         assertSame(revisao, fluxo.concluir(id, VERIFICADOR, null));

@@ -97,10 +97,11 @@ public class AuthResource {
             @NotBlank @Size(max = 40) String id,
             @NotBlank @Pattern(regexp = "[A-Za-z0-9._~-]{43,128}") String codeVerifier,
             boolean vincular,
-            @NotNull Boolean usarDadosGoogle) {}
+            @NotNull Boolean usarDadosGoogle,
+            @Size(max = 120) String nomeCadastro) {}
 
     public record GoogleRevisao(String id, String conta, String nomeAtual, String fotoAtual,
-            String nomeGoogle, String fotoGoogle) {}
+            String nomeGoogle, String fotoGoogle, boolean novoCadastro) {}
 
     public record AuthResponse(
             String accessToken,
@@ -190,9 +191,10 @@ public class AuthResource {
             var dados = keycloak.lerPerfilGoogle(sessao.subject(), tokens.accessToken(), titular != null);
             var candidatos = new KeycloakAdminService.PerfilGoogle(limitarNome(dados.nome()),
                     FluxoGoogle.fotoPermitida(dados.fotoUrl()));
-            String id = fluxoGoogle.revisar(new FluxoGoogle.Revisao(etapa.desafio(), titular, tokens, candidatos));
+            boolean novoCadastro = titular == null && perfil == null && !sessao.cadastroCompleto();
+            String id = fluxoGoogle.revisar(new FluxoGoogle.Revisao(etapa.desafio(), titular, tokens, candidatos, novoCadastro));
             return Response.ok(new GoogleRevisao(id, sessao.email(), sessao.nome(), sessao.fotoPerfilUrl(),
-                    candidatos.nome(), candidatos.fotoUrl())).build();
+                    candidatos.nome(), candidatos.fotoUrl(), novoCadastro)).build();
         } catch (RuntimeException e) {
             if (titular == null) keycloak.encerrarSessao(tokens.refreshToken());
             throw e;
@@ -215,8 +217,13 @@ public class AuthResource {
                 throw FluxoGoogle.erro(403, "A conta de cliente mudou. Inicie novamente.");
             }
             var perfil = perfis.obterOuCriar(user.id(), user.nome(), user.email(), null);
+            if (revisao.novoCadastro() && req.nomeCadastro() != null && !req.nomeCadastro().isBlank()
+                    && !Boolean.TRUE.equals(perfil.googlePerfilRevisado)) {
+                perfil.nomeCompleto = req.nomeCadastro().strip();
+                perfil.nomePreferencia = perfil.nomeCompleto;
+            }
             if (req.usarDadosGoogle()) {
-                if (!revisao.perfil().nome().isBlank()) {
+                if (!revisao.novoCadastro() && !revisao.perfil().nome().isBlank()) {
                     if (java.util.Objects.equals(perfil.nomePreferencia, perfil.nomeCompleto)) {
                         perfil.nomePreferencia = revisao.perfil().nome();
                     }

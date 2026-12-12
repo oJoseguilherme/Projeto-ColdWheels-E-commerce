@@ -145,6 +145,7 @@ public class KeycloakAdminService {
             throw erro(503, "O Keycloak precisa de um administrador configurado para ativar o Google.");
         }
         String root = adminBase();
+        prepararIdentidadeVisual(root, admin);
         var clients = lerJson(sendGet(root + "/clients?clientId=" + urlEncode(clientId), admin));
         if (!clients.isArray() || clients.isEmpty()) {
             throw erro(503, "O cliente ColdWheels não está disponível no Keycloak.");
@@ -166,7 +167,7 @@ public class KeycloakAdminService {
                 : (com.fasterxml.jackson.databind.node.ObjectNode) lerJson(existente);
         idp.put("alias", "google").put("displayName", "Google").put("providerId", "google")
                 .put("enabled", true).put("trustEmail", true).put("storeToken", false)
-                .put("addReadTokenRoleOnCreate", false).put("linkOnly", false)
+                .put("addReadTokenRoleOnCreate", false).put("linkOnly", false).put("hideOnLogin", true)
                 .put("firstBrokerLoginFlowAlias", GOOGLE_FLOW);
         idp.withObjectProperty("config")
                 .put("clientId", googleClientId.orElseThrow().trim())
@@ -191,6 +192,24 @@ public class KeycloakAdminService {
         registrarAtributoGoogle(clientPath, admin, "cw_google_name");
         registrarAtributoGoogle(clientPath, admin, "cw_google_picture");
         googlePreparado = true;
+    }
+
+    private void prepararIdentidadeVisual(String root, String admin) {
+        var realmAtual = lerJson(sendGet(root, admin));
+        if (!"coldwheels".equals(realmAtual.path("loginTheme").asText())) {
+            exigirSucesso(sendJson("PUT", root, admin, Map.of("loginTheme", "coldwheels")));
+        }
+
+        // O Google pode fornecer apenas um nome. O sobrenome fica opcional sem alterar os outros campos.
+        String perfil = root + "/users/profile";
+        JsonNode config = lerJson(sendGet(perfil, admin));
+        for (JsonNode atributo : config.path("attributes")) {
+            if ("lastName".equals(atributo.path("name").asText()) && atributo.has("required")) {
+                ((com.fasterxml.jackson.databind.node.ObjectNode) atributo).remove("required");
+                exigirSucesso(sendJson("PUT", perfil, admin, config));
+                break;
+            }
+        }
     }
 
     private void prepararFluxoGoogle(String root, String admin) {

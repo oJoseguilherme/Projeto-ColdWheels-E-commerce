@@ -39,6 +39,7 @@ export interface GoogleRevisao {
   fotoAtual?: string;
   nomeGoogle: string;
   fotoGoogle?: string;
+  novoCadastro: boolean;
 }
 
 export interface GoogleRetorno {
@@ -210,9 +211,9 @@ export class AuthService {
     }));
   }
 
-  confirmarPerfilGoogle(id: string, fluxo: GoogleRetorno, usarDadosGoogle: boolean) {
+  confirmarPerfilGoogle(id: string, fluxo: GoogleRetorno, usarDadosGoogle: boolean, nomeCadastro?: string) {
     return this.http.post<AuthResponse | Sessao>(API + '/auth/google/confirmar', {
-      id, codeVerifier: fluxo.verificador, vincular: fluxo.vincular, usarDadosGoogle
+      id, codeVerifier: fluxo.verificador, vincular: fluxo.vincular, usarDadosGoogle, nomeCadastro
     }).pipe(tap(res => {
       if ('accessToken' in res) {
         this.aplicarAutenticacao(res);

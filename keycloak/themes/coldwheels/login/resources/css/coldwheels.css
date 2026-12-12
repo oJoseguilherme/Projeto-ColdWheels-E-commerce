@@ -1,0 +1,85 @@
+.login-pf,
+.login-pf body {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 15% 5%, #c5e9ff, transparent 52%),
+    radial-gradient(ellipse at 90% 100%, #d7e6fc, transparent 55%), #edf5fa;
+  color: #16334b;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+#kc-header { margin: 0 auto 26px; text-align: center; }
+#kc-header-wrapper {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 17px;
+  color: #07558c;
+  background: #fff;
+  border: 1px solid #d6e7f4;
+  border-radius: 50px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  line-height: 1.4;
+}
+
+.login-pf-page { padding: clamp(32px, 8vh, 82px) 16px 40px; }
+.login-pf-page .card-pf {
+  width: min(100%, 510px);
+  max-width: 510px;
+  margin: auto;
+  padding: clamp(21px, 5vw, 38px);
+  border: 1px solid #cfdfec;
+  border-radius: 22px;
+  background: #fff;
+  color: #16334b;
+  box-shadow: 0 20px 64px #224d711a;
+}
+
+#kc-page-title {
+  width: 100%;
+  margin: 0 0 16px;
+  color: #142e44;
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  font-weight: 750;
+  line-height: 1.18;
+  text-align: left;
+}
+
+#kc-content { color: #334f65; }
+#kc-content a { color: #07558c; }
+#kc-content a:focus-visible,
+#kc-content button:focus-visible,
+#kc-content input:focus-visible { outline: 2px solid #0874b7; outline-offset: 2px; }
+.pf-c-form__label-text { color: #243e53; font-weight: 650; }
+#kc-content .pf-c-form-control {
+  min-height: 46px;
+  border: 1px solid #a9c3d7;
+  border-radius: 10px;
+  background: #f7fbfe;
+  color: #16334b;
+}
+#kc-content .pf-c-input-group button { border-radius: 0 10px 10px 0; }
+#kc-content .pf-c-input-group input { border-radius: 10px 0 0 10px; }
+#kc-content .pf-c-button,
+#kc-content input[type=submit] {
+  min-height: 43px;
+  padding-inline: 15px;
+  border-radius: 10px;
+  font-weight: 650;
+}
+#kc-content .pf-m-primary,
+#kc-content #kc-login,
+#kc-content #kc-continue {
+  --pf-c-button--m-primary--BackgroundColor: #07558c;
+  background: #07558c;
+  color: #fff;
+  border-color: #07558c;
+}
+#kc-content .pf-m-primary:hover,
+#kc-content #kc-login:hover,
+#kc-content #kc-continue:hover { background: #063f69; }
+#kc-info-wrapper { background: #f2f8fc; border-radius: 0 0 21px 21px; }
+#kc-locale ul { border-radius: 8px; }
+#kc-content .alert { border-radius: 9px; }
+#kc-content .form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+#kc-content input#kc-cancel { background: #eff5f9; color: #16334b; }

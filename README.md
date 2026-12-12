@@ -80,3 +80,10 @@ O Hibernate cria as novas colunas de perfil no modo de desenvolvimento. Se o sch
 
 
 O carrinho, os favoritos e as preferências locais usam o identificador da conta. O carrinho de visitante tem sua própria lista e só passa para a conta quando o usuário escolhe importar os itens. Dados de versões antigas que estavam no armazenamento compartilhado do navegador não são atribuídos automaticamente. Os endereços e os pedidos reais continuam no banco, vinculados à conta.
+
+
+### Cadastro e tema do ColdWheels
+
+No primeiro acesso com Google, um cliente novo revisa o e-mail, confirma seu nome e escolhe se quer usar a foto. Depois de concluir o cadastro, as entradas pelo mesmo Google vão direto para a loja. Se o e-mail já pertencer a uma conta local, o Keycloak pede autenticação na conta existente antes de vincular. A tela da loja permite escolher quais dados usar.
+
+O Docker Compose monta o tema a partir de keycloak/themes/coldwheels. Em um ambiente local já configurado, reinicie com iniciar-keycloak.ps1 para aplicar a nova montagem. A primeira tentativa com Google também atualiza o tema do realm persistido e torna o sobrenome opcional. A tela de seleção da conta Google pertence ao próprio Google.
