@@ -82,6 +82,18 @@ public class PerfilVerificacaoResource {
             case "enderecoFiscal" -> perfil.enderecoFiscal = limpar(req.valor());
             case "ocupacao" -> perfil.ocupacao = limpar(req.valor());
             case "nomeUsuario" -> perfil.nomeUsuario = limpar(req.valor());
+            case "cpf" -> {
+                String digitos = limpar(req.valor()).replaceAll("[^0-9]", "");
+                if (!cpfValido(digitos)) {
+                    throw new WebApplicationException(
+                            Response.status(Response.Status.BAD_REQUEST)
+                                    .entity(Map.of("erro", "Informe um CPF válido com 11 dígitos."))
+                                    .build());
+                }
+                perfil.cpf = "%s.%s.%s-%s".formatted(
+                        digitos.substring(0, 3), digitos.substring(3, 6),
+                        digitos.substring(6, 9), digitos.substring(9, 11));
+            }
             case "twoFactorAtivo" -> {
                 if (req.twoFactorAtivo() != null) {
                     perfil.twoFactorAtivo = req.twoFactorAtivo();
@@ -215,5 +227,15 @@ public class PerfilVerificacaoResource {
 
     private String limpar(String s) {
         return s != null ? s.trim() : "";
+    }
+
+    private static boolean cpfValido(String digitos) {
+        if (!digitos.matches("[0-9]{11}") || digitos.chars().distinct().count() == 1) return false;
+        for (int tamanho = 9; tamanho <= 10; tamanho++) {
+            int soma = 0;
+            for (int i = 0; i < tamanho; i++) soma += (digitos.charAt(i) - '0') * (tamanho + 1 - i);
+            if ((soma * 10 % 11) % 10 != digitos.charAt(tamanho) - '0') return false;
+        }
+        return true;
     }
 }

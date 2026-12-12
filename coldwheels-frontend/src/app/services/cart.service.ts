@@ -66,6 +66,7 @@ export class CartService {
 
   limpar(): void {
     this._itens.set([]);
+    this.armazenamento.gravar(CARRINHO, null, []);
   }
 
   importarCarrinhoVisitante(): void {

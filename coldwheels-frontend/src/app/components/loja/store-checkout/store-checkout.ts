@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { EMPTY, Subscription, catchError, exhaustMap, finalize, of, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CobrancaPix, PagamentoPixService } from '../../../services/pagamento-pix.service';
+import { PerfilService } from '../../../services/perfil.service';
 
 import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
@@ -19,6 +20,7 @@ import { StoreUiService } from '../../../services/store-ui.service';
 import { ViaCepService } from '../../../services/via-cep.service';
 import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
+import { StoreAddressMapConfirmComponent } from '../shared/store-address-map-confirm/store-address-map-confirm';
 
 type EtapaCheckout = 1 | 2 | 3 | 4;
 
@@ -26,7 +28,7 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
   selector: 'app-store-checkout',
   standalone: true,
   providers: [EnderecosLojaService],
-  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent],
+  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, StoreAddressMapConfirmComponent],
   template: `
     <div class="cw-page">
       <app-store-header (abrirCarrinho)="irCarrinho()" (navegarSecao)="onNav($event)" />
@@ -57,8 +59,15 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
             <p>Conferindo preços e disponibilidade dos produtos.</p>
           </section>
         } @else if (pedidoCriado(); as ped) {
-          <section class="cw-result-card res-pendente">
-            <div class="cw-res-icon"><mat-icon>schedule</mat-icon></div>
+          <section
+            class="cw-result-card"
+            [class.res-confirmado]="ped.status === 'PAGO' || ped.status === 'ENVIADO' || ped.status === 'ENTREGUE'"
+            [class.res-pendente]="ped.status === 'PENDENTE'"
+            [class.res-recusado]="ped.status === 'CANCELADO'"
+          >
+            <div class="cw-res-icon">
+              <mat-icon>{{ ped.status === 'PAGO' || ped.status === 'ENVIADO' || ped.status === 'ENTREGUE' ? 'check_circle' : ped.status === 'CANCELADO' ? 'cancel' : 'schedule' }}</mat-icon>
+            </div>
             <h1>{{ ped.status === 'PAGO' ? 'Pagamento confirmado' : ped.status === 'PENDENTE' ? 'Pedido reservado' : 'Pedido registrado' }}</h1>
             @if (ped.status === 'PENDENTE') {
               <p>O estoque foi reservado até a confirmação do pagamento.</p>
@@ -211,6 +220,34 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                 @if (formEnderecoAberto()) {
                   <form class="cw-addr-form" (ngSubmit)="salvarEnderecoForm()">
                     <h3>{{ enderecoEditandoId() ? 'Editar endereço' : 'Cadastrar novo endereço' }}</h3>
+                    <div class="cw-maps-import">
+                      <label for="ck-maps-url">
+                        <mat-icon>share_location</mat-icon>
+                        <span>Preencher automaticamente com link do Google Maps</span>
+                      </label>
+                      <div class="cw-maps-row">
+                        <input
+                          id="ck-maps-url"
+                          type="text"
+                          name="mapsUrl"
+                          [ngModel]="linkMaps()"
+                          (ngModelChange)="linkMaps.set($event)"
+                          (paste)="aoColarLinkMaps($event)"
+                          placeholder="Cole o link de Compartilhar do Google Maps (ex: https://maps.app.goo.gl/...)"
+                        />
+                        <button
+                          type="button"
+                          class="cw-btn-sec"
+                          [disabled]="resolvendoMaps() || !linkMaps().trim()"
+                          (click)="importarLinkMaps()"
+                        >
+                          {{ resolvendoMaps() ? 'Buscando...' : 'Preencher' }}
+                        </button>
+                      </div>
+                      @if (erroMaps()) {
+                        <span class="cw-field-err">{{ erroMaps() }}</span>
+                      }
+                    </div>
                     <div class="cw-form-grid">
                       <label><span>Apelido</span><input type="text" name="ap" [(ngModel)]="endForm.apelido" placeholder="Casa, Trabalho..." required /></label>
                       <label><span>Destinatário</span><input type="text" name="dest" [(ngModel)]="endForm.destinatario" required /></label>
@@ -222,7 +259,24 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                         </div>
                       </label>
                       <label><span>Logradouro</span><input type="text" name="log" [(ngModel)]="endForm.logradouro" required /></label>
-                      <label><span>Número</span><input type="text" name="num" [(ngModel)]="endForm.numero" required /></label>
+                      <div class="cw-num-field">
+                        <div class="cw-num-head">
+                          <span>Número</span>
+                          <label class="cw-sn-toggle">
+                            <input type="checkbox" [checked]="ehSemNumero()" (change)="alternarSemNumero($any($event.target).checked)" />
+                            Sem número
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          name="num"
+                          [(ngModel)]="endForm.numero"
+                          [readonly]="ehSemNumero()"
+                          [class.cw-input-readonly]="ehSemNumero()"
+                          placeholder="Ex: 123"
+                          required
+                        />
+                      </div>
                       <label><span>Complemento</span><input type="text" name="comp" [(ngModel)]="endForm.complemento" /></label>
                       <label><span>Bairro</span><input type="text" name="bai" [(ngModel)]="endForm.bairro" required /></label>
                       <label><span>Cidade</span><input type="text" name="cid" [(ngModel)]="endForm.cidade" required /></label>
@@ -287,14 +341,47 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                   }
                 </fieldset>
                 @if (formaPagamento() === 'PIX') {
-                  <p class="cw-pagamento-aviso">O QR Code será exibido após a revisão. Use um CPF válido cadastrado em <a routerLink="/minha-conta/dados">Minha conta</a>.</p>
+                  <div class="cw-cpf-pix-box">
+                    <label for="ck-cpf-pix">
+                      <span>CPF do pagador <strong>(obrigatório para gerar o Pix)</strong></span>
+                    </label>
+                    <div class="cw-cpf-pix-row">
+                      <input
+                        id="ck-cpf-pix"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="14"
+                        [ngModel]="cpfPagador()"
+                        (ngModelChange)="aoDigitarCpf($event)"
+                        placeholder="000.000.000-00"
+                        autocomplete="off"
+                      />
+                      <button
+                        type="button"
+                        class="cw-btn-sec"
+                        [disabled]="salvandoCpf()"
+                        (click)="salvarCpfRapido()"
+                      >
+                        {{ salvandoCpf() ? 'Salvando...' : 'Salvar CPF' }}
+                      </button>
+                    </div>
+                    @if (erroCpf()) {
+                      <span class="cw-field-err">{{ erroCpf() }}</span>
+                    } @else if (cpfSalvoNoPerfil()) {
+                      <small class="cw-cpf-ok">
+                        <mat-icon>check_circle</mat-icon> CPF cadastrado e pronto para gerar o QR Code Pix.
+                      </small>
+                    } @else {
+                      <small class="cw-cpf-hint">Salvo automaticamente na sua conta para os próximos pedidos.</small>
+                    }
+                  </div>
                 } @else {
                   <p class="cw-pagamento-aviso">Cartão e boleto são demonstrativos. Nenhuma cobrança será gerada.</p>
                 }
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" (click)="etapa.set(2)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" (click)="etapa.set(4)">Revisar pedido</button>
+                  <button type="button" class="cw-btn-pri" [disabled]="salvandoCpf()" (click)="avancarParaRevisao()">Revisar pedido</button>
                 </div>
               }
 
@@ -357,6 +444,14 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
       </main>
 
       <app-store-footer />
+
+      @if (confirmandoMapaEndereco()) {
+        <app-store-address-map-confirm
+          [endereco]="endForm"
+          (cancelar)="confirmandoMapaEndereco.set(false)"
+          (confirmar)="confirmarESalvarEndereco($event)"
+        />
+      }
     </div>
   `,
   styles: [`
@@ -621,6 +716,55 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .res-pendente .cw-res-icon { background: #fef3c7; color: #b45309; }
     .res-recusado .cw-res-icon, .res-expirado .cw-res-icon { background: #fee2e2; color: #dc2626; }
     .cw-res-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+    .cw-cpf-pix-box {
+      margin: 14px 0 6px; padding: 14px 16px; border-radius: 12px;
+      background: #f0f9ff; border: 1px solid #bae6fd;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .cw-cpf-pix-box label { font-size: 0.88rem; color: #0c4a6e; font-weight: 600; }
+    .cw-cpf-pix-box label strong { font-weight: 500; color: #475569; }
+    .cw-cpf-pix-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .cw-cpf-pix-row input {
+      flex: 1; min-width: 190px; padding: 10px 12px; border-radius: 9px;
+      border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.95rem;
+      letter-spacing: 0.04em; color: #0f172a;
+    }
+    .cw-cpf-pix-row input:focus { outline: none; border-color: #0284c7; }
+    .cw-cpf-ok {
+      display: inline-flex; align-items: center; gap: 5px;
+      color: #15803d; font-size: 0.82rem; font-weight: 600;
+    }
+    .cw-cpf-ok mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    .cw-cpf-hint { color: #64748b; font-size: 0.8rem; }
+    .cw-num-field { display: flex; flex-direction: column; gap: 5px; }
+    .cw-num-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .cw-num-head > span { font-size: 0.82rem; font-weight: 600; color: #334155; }
+    .cw-sn-toggle {
+      display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 5px;
+      font-size: 0.78rem; font-weight: 600; color: #0284c7; cursor: pointer; user-select: none; margin: 0;
+    }
+    .cw-sn-toggle input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0284c7; cursor: pointer; margin: 0; }
+    .cw-num-field > input {
+      padding: 10px 12px; border-radius: 9px; border: 1.5px solid #cbd5e1;
+      font-size: 0.92rem; color: #0f172a; background: #fff;
+    }
+    .cw-num-field > input:focus { outline: none; border-color: #0284c7; }
+    .cw-input-readonly { background: #f1f5f9 !important; color: #64748b !important; cursor: not-allowed; }
+    .cw-maps-import {
+      background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .cw-maps-import label {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.84rem; font-weight: 700; color: #0c4a6e;
+    }
+    .cw-maps-import label mat-icon { font-size: 18px; width: 18px; height: 18px; color: #0284c7; }
+    .cw-maps-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .cw-maps-row input {
+      flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 8px;
+      border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.88rem; color: #0f172a;
+    }
+    .cw-maps-row input:focus { outline: none; border-color: #0284c7; }
     .cw-spinner {
       width: 48px; height: 48px; border-radius: 50%;
       border: 4px solid #e2e8f0; border-top-color: #0284c7; animation: cwSpin 0.8s linear infinite;
@@ -644,8 +788,19 @@ export class StoreCheckoutComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly rota = inject(ActivatedRoute);
   private readonly pix = inject(PagamentoPixService);
+  private readonly perfilService = inject(PerfilService);
   private readonly destroyRef = inject(DestroyRef);
   private pollingPix?: Subscription;
+
+  readonly cpfPagador = signal('');
+  readonly cpfSalvo = signal('');
+  readonly salvandoCpf = signal(false);
+  readonly erroCpf = signal('');
+  readonly cpfSalvoNoPerfil = computed(() => {
+    const atual = this.cpfPagador().replace(/\D/g, '');
+    const salvo = this.cpfSalvo().replace(/\D/g, '');
+    return atual.length === 11 && atual === salvo;
+  });
 
   readonly pixAtivo = signal(false);
   readonly retomadaPix = signal(false);
@@ -666,6 +821,10 @@ export class StoreCheckoutComponent implements OnInit {
   readonly enderecoSelecionadoId = signal('');
   readonly formEnderecoAberto = signal(false);
   readonly enderecoEditandoId = signal<string | null>(null);
+  readonly linkMaps = signal('');
+  readonly resolvendoMaps = signal(false);
+  readonly erroMaps = signal('');
+  readonly confirmandoMapaEndereco = signal(false);
   endForm: Omit<EnderecoCliente, 'id'> = this.novoEndVazio();
 
   readonly opcoesEntrega = signal<OpcaoFrete[]>([]);
@@ -728,6 +887,16 @@ export class StoreCheckoutComponent implements OnInit {
       },
       error: () => this.pixAtivo.set(false)
     });
+    this.perfilService.carregarMeuPerfil().pipe(
+      takeUntilDestroyed(this.destroyRef),
+      catchError(() => of(null))
+    ).subscribe((perfil) => {
+      if (perfil?.cpf) {
+        const formatado = this.formatarCpf(perfil.cpf);
+        this.cpfPagador.set(formatado);
+        this.cpfSalvo.set(formatado);
+      }
+    });
     try { await this.enderecos.carregar(); }
     catch { this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'); }
     const user = this.auth.usuarioAtual();
@@ -750,6 +919,69 @@ export class StoreCheckoutComponent implements OnInit {
 
   irEtapa(n: EtapaCheckout): void {
     if (n <= this.etapa()) this.etapa.set(n);
+  }
+
+  aoDigitarCpf(valor: string): void {
+    this.erroCpf.set('');
+    this.cpfPagador.set(this.formatarCpf(valor));
+  }
+
+  salvarCpfRapido(aoConcluir?: () => void): void {
+    const digitos = this.cpfPagador().replace(/\D/g, '');
+    if (!this.cpfMatematicamenteValido(digitos)) {
+      this.erroCpf.set('Informe um CPF válido com 11 dígitos.');
+      return;
+    }
+    this.salvandoCpf.set(true);
+    this.erroCpf.set('');
+    this.perfilService
+      .atualizarCampoSimples('cpf', digitos)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.salvandoCpf.set(false))
+      )
+      .subscribe({
+        next: (perfil) => {
+          const formatado = this.formatarCpf(perfil.cpf || digitos);
+          this.cpfPagador.set(formatado);
+          this.cpfSalvo.set(formatado);
+          this.ui.mostrarToast('CPF salvo com sucesso!', 'sucesso');
+          aoConcluir?.();
+        },
+        error: (err) => {
+          this.erroCpf.set(err?.error?.erro || 'Não foi possível salvar o CPF. Verifique os números.');
+        }
+      });
+  }
+
+  avancarParaRevisao(): void {
+    if (this.formaPagamento() !== 'PIX') {
+      this.etapa.set(4);
+      return;
+    }
+    if (this.cpfSalvoNoPerfil()) {
+      this.etapa.set(4);
+      return;
+    }
+    this.salvarCpfRapido(() => this.etapa.set(4));
+  }
+
+  private formatarCpf(valor: string): string {
+    const d = (valor || '').replace(/\D/g, '').slice(0, 11);
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  }
+
+  private cpfMatematicamenteValido(d: string): boolean {
+    if (!/^[0-9]{11}$/.test(d) || /^([0-9])\1{10}$/.test(d)) return false;
+    for (let tamanho = 9; tamanho <= 10; tamanho++) {
+      let soma = 0;
+      for (let i = 0; i < tamanho; i++) soma += Number(d[i]) * (tamanho + 1 - i);
+      if (((soma * 10) % 11) % 10 !== Number(d[tamanho])) return false;
+    }
+    return true;
   }
 
   erroNome(): string {
@@ -799,9 +1031,55 @@ export class StoreCheckoutComponent implements OnInit {
 
   abrirNovoEndereco(): void {
     this.enderecoEditandoId.set(null);
+    this.linkMaps.set('');
+    this.erroMaps.set('');
     this.endForm = this.novoEndVazio();
     this.endForm.destinatario = this.nomeComprador;
     this.formEnderecoAberto.set(true);
+  }
+
+  aoColarLinkMaps(evento: ClipboardEvent): void {
+    const texto = evento.clipboardData?.getData('text')?.trim() || '';
+    if (texto && /(maps\.app\.goo\.gl|goo\.gl\/maps|google\.com(\.br)?\/maps|^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$)/i.test(texto)) {
+      setTimeout(() => void this.importarLinkMaps(texto), 0);
+    }
+  }
+
+  async importarLinkMaps(urlOverride?: string): Promise<void> {
+    const url = (urlOverride ?? this.linkMaps()).trim();
+    if (!url || this.resolvendoMaps()) return;
+    this.linkMaps.set(url);
+    this.resolvendoMaps.set(true);
+    this.erroMaps.set('');
+    try {
+      const dados = await this.enderecos.resolverLinkMaps(url);
+      if (dados.nomeLocal && !this.endForm.apelido.trim()) this.endForm.apelido = dados.nomeLocal;
+      if (dados.cep) this.endForm.cep = dados.cep;
+      if (dados.logradouro) this.endForm.logradouro = dados.logradouro;
+      if (dados.numero) this.endForm.numero = dados.numero;
+      if (dados.bairro) this.endForm.bairro = dados.bairro;
+      if (dados.cidade) this.endForm.cidade = dados.cidade;
+      if (dados.uf) this.endForm.uf = dados.uf;
+      this.endForm.latitude = dados.latitude ?? null;
+      this.endForm.longitude = dados.longitude ?? null;
+      this.ui.mostrarToast('Endereço preenchido pelo Google Maps! Confira os dados e salve.', 'sucesso');
+    } catch (err: any) {
+      this.erroMaps.set(err?.error?.erro || 'Não foi possível ler esse link do Google Maps.');
+    } finally {
+      this.resolvendoMaps.set(false);
+    }
+  }
+
+  ehSemNumero(): boolean {
+    return (this.endForm.numero || '').trim().toUpperCase() === 'S/N';
+  }
+
+  alternarSemNumero(marcado: boolean): void {
+    if (marcado) {
+      this.endForm.numero = 'S/N';
+    } else if (this.ehSemNumero()) {
+      this.endForm.numero = '';
+    }
   }
 
   editarEndereco(end: EnderecoCliente): void {
@@ -819,19 +1097,27 @@ export class StoreCheckoutComponent implements OnInit {
         this.endForm.bairro = res.bairro || this.endForm.bairro;
         this.endForm.cidade = res.localidade || this.endForm.cidade;
         this.endForm.uf = res.uf || this.endForm.uf;
+        this.endForm.latitude = null;
+        this.endForm.longitude = null;
       }
     });
   }
 
-  async salvarEnderecoForm(): Promise<void> {
+  salvarEnderecoForm(): void {
     this.endForm.apelido = this.endForm.apelido.trim() || 'Principal';
     this.endForm.destinatario = this.endForm.destinatario.trim() || this.nomeComprador;
+    this.confirmandoMapaEndereco.set(true);
+  }
+
+  async confirmarESalvarEndereco(enderecoConfirmado: Omit<EnderecoCliente, 'id'>): Promise<void> {
+    this.confirmandoMapaEndereco.set(false);
+    this.endForm = { ...enderecoConfirmado };
     let salvo: EnderecoCliente;
     try { salvo = await this.enderecos.salvar(this.endForm, this.enderecoEditandoId() ?? undefined); }
     catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); return; }
     this.selecionarEndereco(salvo);
     this.formEnderecoAberto.set(false);
-    this.ui.mostrarToast('Endereço salvo com sucesso!', 'sucesso');
+    this.ui.mostrarToast('Endereço e localização no mapa salvos com sucesso!', 'sucesso');
   }
 
   // getRandomValues também funciona no acesso HTTP da rede local.
@@ -933,6 +1219,10 @@ export class StoreCheckoutComponent implements OnInit {
   private aplicarCobranca(cobranca: CobrancaPix): void {
     this.cobrancaPix.set(cobranca);
     this.pedidoCriado.update(pedido => pedido ? { ...pedido, status: cobranca.statusPedido } : null);
+    if (cobranca.statusPedido === 'PAGO') {
+      this.cart.limpar();
+      this.consumer.removerCupom();
+    }
   }
 
   async copiarPix(campo: HTMLInputElement): Promise<void> {

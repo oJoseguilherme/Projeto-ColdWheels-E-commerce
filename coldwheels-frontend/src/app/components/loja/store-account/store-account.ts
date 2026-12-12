@@ -16,6 +16,7 @@ import {
 import { StoreUiService } from '../../../services/store-ui.service';
 import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
+import { StoreAddressMapConfirmComponent } from '../shared/store-address-map-confirm/store-address-map-confirm';
 import { TiltCardComponent } from '../shared/tilt-card/tilt-card';
 
 type AbaConta =
@@ -32,7 +33,7 @@ type AbaConta =
   selector: 'app-store-account',
   standalone: true,
   providers: [EnderecosLojaService],
-  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, TiltCardComponent],
+  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, StoreAddressMapConfirmComponent, TiltCardComponent],
   template: `
     <div class="cw-page">
       <app-store-header (abrirCarrinho)="irCarrinho()" (navegarSecao)="onNav($event)" />
@@ -351,12 +352,57 @@ type AbaConta =
                 @if (editandoEndereco()) {
                   <form class="cw-form-box" (ngSubmit)="salvarEndereco()">
                     <h3>{{ endEditId() ? 'Editar endereço' : 'Cadastrar endereço' }}</h3>
+                    <div class="cw-maps-import">
+                      <label for="acc-maps-url">
+                        <mat-icon>share_location</mat-icon>
+                        <span>Preencher automaticamente com link do Google Maps</span>
+                      </label>
+                      <div class="cw-maps-row">
+                        <input
+                          id="acc-maps-url"
+                          type="text"
+                          name="mapsUrl"
+                          [ngModel]="linkMaps()"
+                          (ngModelChange)="linkMaps.set($event)"
+                          (paste)="aoColarLinkMaps($event)"
+                          placeholder="Cole o link de Compartilhar do Google Maps (ex: https://maps.app.goo.gl/...)"
+                        />
+                        <button
+                          type="button"
+                          class="cw-btn-sec"
+                          [disabled]="resolvendoMaps() || !linkMaps().trim()"
+                          (click)="importarLinkMaps()"
+                        >
+                          {{ resolvendoMaps() ? 'Buscando...' : 'Preencher' }}
+                        </button>
+                      </div>
+                      @if (erroMaps()) {
+                        <span class="cw-maps-err">{{ erroMaps() }}</span>
+                      }
+                    </div>
                     <div class="cw-form-grid">
                       <label><span>Apelido</span><input type="text" name="ap" [(ngModel)]="endForm.apelido" required /></label>
                       <label><span>Destinatário</span><input type="text" name="dest" [(ngModel)]="endForm.destinatario" required /></label>
                       <label><span>CEP</span><input type="text" name="cep" [(ngModel)]="endForm.cep" required /></label>
                       <label><span>Logradouro</span><input type="text" name="log" [(ngModel)]="endForm.logradouro" required /></label>
-                      <label><span>Número</span><input type="text" name="num" [(ngModel)]="endForm.numero" required /></label>
+                      <div class="cw-num-field">
+                        <div class="cw-num-head">
+                          <span>Número</span>
+                          <label class="cw-sn-toggle">
+                            <input type="checkbox" [checked]="ehSemNumero()" (change)="alternarSemNumero($any($event.target).checked)" />
+                            Sem número
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          name="num"
+                          [(ngModel)]="endForm.numero"
+                          [readonly]="ehSemNumero()"
+                          [class.cw-input-readonly]="ehSemNumero()"
+                          placeholder="Ex: 123"
+                          required
+                        />
+                      </div>
                       <label><span>Bairro</span><input type="text" name="bai" [(ngModel)]="endForm.bairro" required /></label>
                       <label><span>Cidade</span><input type="text" name="cid" [(ngModel)]="endForm.cidade" required /></label>
                       <label><span>UF</span><input type="text" name="uf" [(ngModel)]="endForm.uf" maxlength="2" required /></label>
@@ -560,6 +606,14 @@ type AbaConta =
       </main>
 
       <app-store-footer />
+
+      @if (confirmandoMapaEndereco()) {
+        <app-store-address-map-confirm
+          [endereco]="endForm"
+          (cancelar)="confirmandoMapaEndereco.set(false)"
+          (confirmar)="confirmarESalvarEndereco($event)"
+        />
+      }
     </div>
   `,
   styles: [`
@@ -616,6 +670,36 @@ type AbaConta =
     .cw-status-pill { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
     .cw-form-box { padding: 18px; border-radius: 12px; border: 1px solid #e2e8f0; background: #f8fafc; display: grid; gap: 14px; }
     .cw-form-box h3 { margin: 0; font-size: 1rem; }
+    .cw-num-field { display: flex; flex-direction: column; gap: 5px; }
+    .cw-num-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .cw-num-head > span { font-size: 0.82rem; font-weight: 600; color: #334155; }
+    .cw-sn-toggle {
+      display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 5px;
+      font-size: 0.78rem; font-weight: 600; color: #0284c7; cursor: pointer; user-select: none; margin: 0;
+    }
+    .cw-sn-toggle input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0284c7; cursor: pointer; margin: 0; }
+    .cw-num-field > input {
+      padding: 10px 12px; border-radius: 9px; border: 1.5px solid #cbd5e1;
+      font-size: 0.92rem; color: #0f172a; background: #fff;
+    }
+    .cw-num-field > input:focus { outline: none; border-color: #0284c7; }
+    .cw-input-readonly { background: #f1f5f9 !important; color: #64748b !important; cursor: not-allowed; }
+    .cw-maps-import {
+      background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .cw-maps-import label {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.84rem; font-weight: 700; color: #0c4a6e;
+    }
+    .cw-maps-import label mat-icon { font-size: 18px; width: 18px; height: 18px; color: #0284c7; }
+    .cw-maps-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .cw-maps-row input {
+      flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 8px;
+      border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.88rem; color: #0f172a;
+    }
+    .cw-maps-row input:focus { outline: none; border-color: #0284c7; }
+    .cw-maps-err { color: #dc2626; font-size: 0.8rem; font-weight: 600; }
     .cw-danger-box { border-color: #fecaca; background: #fef2f2; }
     .cw-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .cw-form-grid label { display: grid; gap: 4px; font-size: 0.84rem; font-weight: 600; color: #334155; }
@@ -1064,6 +1148,10 @@ export class StoreAccountComponent implements OnInit {
   readonly aba = signal<AbaConta>('visao-geral');
   readonly editandoEndereco = signal(false);
   readonly endEditId = signal<string | null>(null);
+  readonly linkMaps = signal('');
+  readonly resolvendoMaps = signal(false);
+  readonly erroMaps = signal('');
+  readonly confirmandoMapaEndereco = signal(false);
   readonly exclusaoSolicitada = signal(false);
 
   readonly perfil = signal<PerfilUsuarioDto>({
@@ -1280,10 +1368,56 @@ export class StoreAccountComponent implements OnInit {
 
   abrirNovoEndereco(): void {
     this.endEditId.set(null);
+    this.linkMaps.set('');
+    this.erroMaps.set('');
     this.endForm = {
       apelido: '', destinatario: this.nomePerfil, cep: '', logradouro: '', numero: '', bairro: '', cidade: '', uf: '', padrao: false
     };
     this.editandoEndereco.set(true);
+  }
+
+  aoColarLinkMaps(evento: ClipboardEvent): void {
+    const texto = evento.clipboardData?.getData('text')?.trim() || '';
+    if (texto && /(maps\.app\.goo\.gl|goo\.gl\/maps|google\.com(\.br)?\/maps|^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$)/i.test(texto)) {
+      setTimeout(() => void this.importarLinkMaps(texto), 0);
+    }
+  }
+
+  async importarLinkMaps(urlOverride?: string): Promise<void> {
+    const url = (urlOverride ?? this.linkMaps()).trim();
+    if (!url || this.resolvendoMaps()) return;
+    this.linkMaps.set(url);
+    this.resolvendoMaps.set(true);
+    this.erroMaps.set('');
+    try {
+      const dados = await this.enderecos.resolverLinkMaps(url);
+      if (dados.nomeLocal && !this.endForm.apelido.trim()) this.endForm.apelido = dados.nomeLocal;
+      if (dados.cep) this.endForm.cep = dados.cep;
+      if (dados.logradouro) this.endForm.logradouro = dados.logradouro;
+      if (dados.numero) this.endForm.numero = dados.numero;
+      if (dados.bairro) this.endForm.bairro = dados.bairro;
+      if (dados.cidade) this.endForm.cidade = dados.cidade;
+      if (dados.uf) this.endForm.uf = dados.uf;
+      this.endForm.latitude = dados.latitude ?? null;
+      this.endForm.longitude = dados.longitude ?? null;
+      this.ui.mostrarToast('Endereço preenchido pelo Google Maps! Confira os dados e salve.', 'sucesso');
+    } catch (err: any) {
+      this.erroMaps.set(err?.error?.erro || 'Não foi possível ler esse link do Google Maps.');
+    } finally {
+      this.resolvendoMaps.set(false);
+    }
+  }
+
+  ehSemNumero(): boolean {
+    return (this.endForm.numero || '').trim().toUpperCase() === 'S/N';
+  }
+
+  alternarSemNumero(marcado: boolean): void {
+    if (marcado) {
+      this.endForm.numero = 'S/N';
+    } else if (this.ehSemNumero()) {
+      this.endForm.numero = '';
+    }
   }
 
   editarEndereco(end: EnderecoCliente): void {
@@ -1292,11 +1426,17 @@ export class StoreAccountComponent implements OnInit {
     this.editandoEndereco.set(true);
   }
 
-  async salvarEndereco(): Promise<void> {
+  salvarEndereco(): void {
+    this.confirmandoMapaEndereco.set(true);
+  }
+
+  async confirmarESalvarEndereco(enderecoConfirmado: Omit<EnderecoCliente, 'id'>): Promise<void> {
+    this.confirmandoMapaEndereco.set(false);
+    this.endForm = { ...enderecoConfirmado };
     try {
       await this.enderecos.salvar(this.endForm, this.endEditId() ?? undefined);
       this.editandoEndereco.set(false);
-      this.ui.mostrarToast('Endereço salvo!', 'sucesso');
+      this.ui.mostrarToast('Endereço e localização no mapa salvos!', 'sucesso');
     } catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); }
   }
 

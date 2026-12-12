@@ -13,4 +13,6 @@ public record DadosEnderecoLoja(
         @Size(max = 120) String complemento,
         @NotBlank @Size(max = 100) String bairro,
         @NotBlank @Size(max = 100) String cidade,
-        @NotBlank @Pattern(regexp = "[A-Za-z]{2}") String uf) {}
+        @NotBlank @Pattern(regexp = "[A-Za-z]{2}") String uf,
+        Double latitude,
+        Double longitude) {}

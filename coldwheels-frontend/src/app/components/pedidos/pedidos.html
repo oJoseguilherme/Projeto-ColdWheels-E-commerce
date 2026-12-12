@@ -113,8 +113,8 @@
 
                   <mat-menu #statusMenu="matMenu">
                     @for (st of listaStatus; track st) {
-                      <button mat-menu-item (click)="mudarStatus(pedido, st)" [disabled]="pedido.status === st || pedido.status === 'ENTREGUE' || st === 'ENTREGUE' || (pedido.pixReal && (st === 'PAGO' || st === 'PENDENTE'))">
-                        {{ st === 'ENTREGUE' ? 'Entregue mediante código' : st === 'PAGO' && pedido.pagamento && !pedido.pixReal ? 'Confirmar pagamento de teste' : st }}
+                      <button mat-menu-item (click)="mudarStatus(pedido, st)" [disabled]="pedido.status === st || pedido.status === 'ENTREGUE' || st === 'ENTREGUE' || (pedido.pixReal && st === 'PENDENTE')">
+                        {{ st === 'ENTREGUE' ? 'Entregue mediante código' : st }}
                       </button>
                     }
                   </mat-menu>

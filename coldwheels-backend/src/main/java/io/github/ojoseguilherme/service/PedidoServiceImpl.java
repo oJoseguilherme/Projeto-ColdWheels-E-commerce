@@ -134,8 +134,8 @@ public class PedidoServiceImpl implements PedidoService {
         }
         if (pedido.isPixReal()) {
             if ("CANCELADO".equals(novoStatus)) pix.validarCancelamento(pedido);
-            if ("PAGO".equals(novoStatus) || "PENDENTE".equals(novoStatus)) {
-                throw new BusinessValidationException("O status do pagamento Pix é atualizado pelo provedor.");
+            if ("PENDENTE".equals(novoStatus)) {
+                throw new BusinessValidationException("O status do pagamento Pix não pode voltar para pendente.");
             }
         }
         if ("CANCELADO".equals(pedido.getStatus()) && !"CANCELADO".equals(novoStatus)) {
@@ -200,6 +200,9 @@ public class PedidoServiceImpl implements PedidoService {
             throw new BusinessValidationException("O valor da compra mudou. Atualize os itens do carrinho antes de confirmar.");
         }
         pedido.definirEntrega(endereco.dados, valores);
+        if (endereco.dados.latitude() != null && endereco.dados.longitude() != null) {
+            pedido.definirDestino(endereco.dados.latitude(), endereco.dados.longitude());
+        }
         pedidoRepository.persist(pedido);
         return toResponseDTO(pedido);
     }

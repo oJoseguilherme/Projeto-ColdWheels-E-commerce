@@ -87,19 +87,6 @@ import {
             }
           </div>
         }
-        @if (pedido.statusPedido !== 'ENTREGUE' && pedido.statusPedido !== 'CANCELADO') {
-          <div class="cw-map-actions">
-            <button type="button" class="cw-center-btn" (click)="alternarEdicao()">
-              <mat-icon>home_pin</mat-icon> {{ editando() ? 'Cancelar marcação' : pedido.latitudeDestino == null ? 'Marcar destino' : 'Ajustar destino' }}
-            </button>
-            @if (editando()) {
-              <span>Selecione o ponto no mapa ou centralize no endereço.</span>
-              <button type="button" class="cw-center-btn" (click)="usarLocalizacao()">Usar minha localização</button>
-              <button type="button" class="cw-center-btn" (click)="usarCentro()">Selecionar centro</button>
-              <button type="button" class="cw-center-btn" [disabled]="!destinoSelecionado() || salvando()" (click)="confirmarDestino()">Salvar destino</button>
-            }
-          </div>
-        }
       }
       @if (erroAcao()) { <p class="cw-map-alert err" role="alert">{{ erroAcao() }}</p> }
       @if (!erroAcesso()) {
@@ -223,10 +210,13 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
   private marker: L.CircleMarker | null = null;
   private destinoMarker?: L.Marker;
   private destinoRascunho?: L.Marker;
+  private destinoGeocodificado: L.LatLng | null = null;
+  private enderecoGeocodificado = '';
+  private geocodificando = false;
   private accuracyCircle: L.Circle | null = null;
   private pollingSub: Subscription | null = null;
   private viewReady = false;
-  private centralizadoInicial = false;
+  private enquadramentoAplicado: 'nenhum' | 'um' | 'ambos' = 'nenhum';
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -235,7 +225,10 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['pedidoId'] && this.viewReady) {
-      this.centralizadoInicial = false;
+      this.enquadramentoAplicado = 'nenhum';
+      this.destinoGeocodificado = null;
+      this.enderecoGeocodificado = '';
+      this.geocodificando = false;
       this.codigoEntrega.set('');
       this.erroAcao.set('');
       this.cancelarEdicao();
@@ -376,6 +369,7 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
           this.salvando.set(false);
           if (pedido !== this.pedidoId) return;
           this.cancelarEdicao();
+          this.enquadramentoAplicado = 'nenhum';
           this.dados.set(dados);
           this.atualizarMapa(dados);
         },
@@ -408,18 +402,82 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
       opacity,
       icon: L.divIcon({
         className: '',
-        html: '<span style="font-size:28px;line-height:32px" aria-hidden="true">🏠</span>',
-        iconSize: [32, 32], iconAnchor: [16, 22]
+        html:
+          '<div style="width:36px;height:36px;border-radius:50%;background:#15803d;border:3px solid #ffffff;box-shadow:0 4px 12px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:center;" aria-hidden="true">' +
+          '<svg width="19" height="19" viewBox="0 0 24 24" fill="#ffffff" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M12 3L2 12h3v8h5v-6h4v6h5v-8h3L12 3z"/>' +
+          '</svg></div>',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
       })
-    }).bindTooltip(titulo, { direction: 'top' }).addTo(this.map!);
+    }).bindTooltip(titulo, { direction: 'top', offset: [0, -16] }).addTo(this.map!);
+  }
+
+  private async geocodificarEnderecoSeNecessario(res: RastreamentoEntregaDTO): Promise<void> {
+    if (res.latitudeDestino != null && res.longitudeDestino != null) return;
+    const endereco = res.enderecoDestino?.trim();
+    if (!endereco || endereco === this.enderecoGeocodificado || this.geocodificando) return;
+
+    this.geocodificando = true;
+    this.enderecoGeocodificado = endereco;
+    const pedidoAtual = this.pedidoId;
+
+    // Formato recebido do backend: "logradouro, numero · bairro · cidade/uf"
+    const partes = endereco.split('·').map((p) => p.trim()).filter(Boolean);
+    const ruaNumero = partes[0] ?? '';
+    const rua = ruaNumero.split(',')[0]?.trim() ?? '';
+    const bairro = partes.length >= 3 ? partes[1] : '';
+    const cidadeUf = partes[partes.length - 1]?.replace('/', ', ') ?? '';
+
+    const consultas = Array.from(
+      new Set(
+        [
+          [ruaNumero, bairro, cidadeUf, 'Brasil'].filter(Boolean).join(', '),
+          [rua, cidadeUf, 'Brasil'].filter(Boolean).join(', '),
+          [bairro, cidadeUf, 'Brasil'].filter(Boolean).join(', '),
+          [cidadeUf, 'Brasil'].filter(Boolean).join(', ')
+        ].filter((q) => q.length > 8)
+      )
+    );
+
+    try {
+      for (const q of consultas) {
+        if (pedidoAtual !== this.pedidoId) return;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`;
+        const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+        if (!resp.ok) continue;
+        const itens = (await resp.json()) as Array<{ lat?: string; lon?: string }>;
+        const primeiro = itens?.[0];
+        const lat = Number(primeiro?.lat);
+        const lon = Number(primeiro?.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          if (pedidoAtual !== this.pedidoId) return;
+          this.destinoGeocodificado = L.latLng(lat, lon);
+          const dadosAtuais = this.dados();
+          if (dadosAtuais && dadosAtuais.pedidoId === pedidoAtual) {
+            this.atualizarMapa(dadosAtuais);
+          }
+          return;
+        }
+      }
+    } catch {
+      // Falha silenciosa de rede na geocodificação; o usuário ainda pode marcar manualmente no mapa.
+    } finally {
+      this.geocodificando = false;
+    }
   }
 
   private atualizarMapa(res: RastreamentoEntregaDTO): void {
     const entregador = res.latitude == null || res.longitude == null ? null : L.latLng(res.latitude, res.longitude);
-    const destino = res.latitudeDestino == null || res.longitudeDestino == null ? null : L.latLng(res.latitudeDestino, res.longitudeDestino);
+    const destinoSalvo = res.latitudeDestino == null || res.longitudeDestino == null ? null : L.latLng(res.latitudeDestino, res.longitudeDestino);
+    const destino = destinoSalvo ?? this.destinoGeocodificado;
+
+    if (!destinoSalvo && res.enderecoDestino) {
+      void this.geocodificarEnderecoSeNecessario(res);
+    }
+
     if (!this.map && this.mapContainer) {
       this.map = L.map(this.mapContainer.nativeElement, { center: [-14.2, -51.9], zoom: 4 });
-      this.map.on('click', (evento: L.LeafletMouseEvent) => this.selecionarDestino(evento.latlng));
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -427,9 +485,15 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
       setTimeout(() => this.map?.invalidateSize(), 60);
     }
     if (!this.map) return;
+
+    const tituloDestino = res.enderecoDestino ? `Destino: ${res.enderecoDestino}` : 'Destino da entrega';
     if (destino) {
-      if (this.destinoMarker) this.destinoMarker.setLatLng(destino);
-      else this.destinoMarker = this.criarPin(destino, 'Destino da entrega');
+      if (this.destinoMarker) {
+        this.destinoMarker.setLatLng(destino);
+        this.destinoMarker.setTooltipContent(tituloDestino);
+      } else {
+        this.destinoMarker = this.criarPin(destino, tituloDestino);
+      }
     }
 
     if (!entregador) {
@@ -449,10 +513,14 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
       }
     }
 
-    if (!this.centralizadoInicial && (destino || entregador) && !this.editando()) {
-      if (destino && entregador) this.map.fitBounds(L.latLngBounds([destino, entregador]), { padding: [32, 32], maxZoom: 16 });
-      else this.map.setView((destino ?? entregador)!, 16);
-      this.centralizadoInicial = true;
+    if (!this.editando() && (destino || entregador)) {
+      if (destino && entregador && this.enquadramentoAplicado !== 'ambos') {
+        this.map.fitBounds(L.latLngBounds([destino, entregador]), { padding: [56, 56], maxZoom: 16, animate: true });
+        this.enquadramentoAplicado = 'ambos';
+      } else if (this.enquadramentoAplicado === 'nenhum') {
+        this.map.setView((destino ?? entregador)!, 16, { animate: true });
+        this.enquadramentoAplicado = 'um';
+      }
     }
   }
 

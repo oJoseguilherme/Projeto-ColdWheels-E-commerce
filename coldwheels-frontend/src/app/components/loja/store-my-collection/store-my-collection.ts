@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, of } from 'rxjs';
+import '@google/model-viewer';
 
 import { AuthService } from '../../../auth/auth.service';
-import { Pedido, PedidoService } from '../../../services/pedido.service';
+import { Pedido, PedidoService, StatusPedido } from '../../../services/pedido.service';
 import { StoreConsumerService } from '../../../services/store-consumer.service';
 import { StoreHeaderComponent } from '../store-header/store-header';
 
@@ -13,22 +14,26 @@ interface CarroGaragem3D {
   idProduto: number;
   nome: string;
   imagemUrl: string;
+  modelo3dUrl?: string;
   quantidadeTotal: number;
   ultimoPedidoNumero: string;
   ultimoPedidoId: number;
+  ultimoPedidoStatus: StatusPedido;
   categoria: string;
 }
 
-const RENDERS_3D_CARROS: { keywords: string[]; url: string }[] = [
-  { keywords: ['porsche', '930', 'rwb'], url: '/assets/showcase/carro-porsche.png?v=2' },
-  { keywords: ['mustang', 'rtr', 'spec'], url: '/assets/showcase/carro-mustang.png?v=2' },
-  { keywords: ['battista', 'pininfarina', 'eurospeed'], url: '/assets/showcase/carro-battista.png?v=2' },
-  { keywords: ['ferrari', 'testarossa'], url: '/assets/showcase/carro-ferrari.png?v=2' }
+const RENDERS_3D_CARROS: { keywords: string[]; url: string; glb: string }[] = [
+  { keywords: ['porsche', '930', 'rwb'], url: '/assets/showcase/carro-porsche.png?v=2', glb: '/assets/models/porsche-930.glb' },
+  { keywords: ['skyline', 'gt-r', 'gtr', 'r34', 'nissan'], url: '/assets/showcase/carro-porsche.png?v=2', glb: '/assets/models/skyline-r34.glb' },
+  { keywords: ['mustang', 'rtr', 'spec'], url: '/assets/showcase/carro-mustang.png?v=2', glb: '/assets/models/mustang-rtr.glb' },
+  { keywords: ['battista', 'pininfarina', 'eurospeed'], url: '/assets/showcase/carro-battista.png?v=2', glb: '/assets/models/battista.glb' },
+  { keywords: ['ferrari', 'testarossa'], url: '/assets/showcase/carro-ferrari.png?v=2', glb: '/assets/models/ferrari-testarossa.glb' }
 ];
 
 @Component({
   selector: 'app-store-my-collection',
   standalone: true,
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   imports: [
     RouterLink,
     MatIconModule,
@@ -103,18 +108,45 @@ const RENDERS_3D_CARROS: { keywords: string[]; url: string }[] = [
             }
 
             <div class="cw-vehicle-bay">
-              <div class="cw-contact-shadow" aria-hidden="true"></div>
-              <img
-                [src]="ativo.imagemUrl"
-                [alt]="ativo.nome"
-                class="cw-hero-vehicle"
-              />
-              <img
-                [src]="ativo.imagemUrl"
-                alt=""
-                aria-hidden="true"
-                class="cw-hero-reflection"
-              />
+              @if (ativo.modelo3dUrl) {
+                <model-viewer
+                  class="cw-model-viewer"
+                  [attr.src]="ativo.modelo3dUrl"
+                  [attr.poster]="ativo.imagemUrl"
+                  [attr.alt]="ativo.nome + ' em 3D'"
+                  camera-controls
+                  [attr.auto-rotate]="autoRotacao() ? '' : null"
+                  auto-rotate-delay="1200"
+                  rotation-per-second="22deg"
+                  shadow-intensity="1.2"
+                  shadow-softness="0.85"
+                  exposure="1.1"
+                  environment-image="neutral"
+                  touch-action="pan-y"
+                ></model-viewer>
+                <div class="cw-3d-controls">
+                  <span class="cw-3d-hint">
+                    <mat-icon>3d_rotation</mat-icon> Arraste para girar 360° · Scroll para zoom
+                  </span>
+                  <button type="button" class="cw-3d-toggle" (click)="autoRotacao.set(!autoRotacao())">
+                    <mat-icon>{{ autoRotacao() ? 'pause' : 'play_arrow' }}</mat-icon>
+                    {{ autoRotacao() ? 'Pausar rotação' : 'Girar automático' }}
+                  </button>
+                </div>
+              } @else {
+                <div class="cw-contact-shadow" aria-hidden="true"></div>
+                <img
+                  [src]="ativo.imagemUrl"
+                  [alt]="ativo.nome"
+                  class="cw-hero-vehicle"
+                />
+                <img
+                  [src]="ativo.imagemUrl"
+                  alt=""
+                  aria-hidden="true"
+                  class="cw-hero-reflection"
+                />
+              }
             </div>
 
             <aside class="cw-nfs-spec-hud">
@@ -128,9 +160,11 @@ const RENDERS_3D_CARROS: { keywords: string[]; url: string }[] = [
                 <a [routerLink]="['/loja/produto/carro', ativo.idProduto]" class="cw-nfs-btn primary">
                   Ver detalhes
                 </a>
-                <a [routerLink]="['/rastrear', ativo.ultimoPedidoId]" class="cw-nfs-btn ghost">
-                  Acompanhar entrega
-                </a>
+                @if (ativo.ultimoPedidoStatus !== 'ENTREGUE') {
+                  <a [routerLink]="['/rastrear', ativo.ultimoPedidoId]" class="cw-nfs-btn ghost">
+                    Acompanhar entrega
+                  </a>
+                }
               </div>
             </aside>
           </section>
@@ -409,6 +443,58 @@ const RENDERS_3D_CARROS: { keywords: string[]; url: string }[] = [
       transform: scale(1.025);
     }
 
+    .cw-model-viewer {
+      position: relative;
+      z-index: 4;
+      width: 100%;
+      height: 410px;
+      background: transparent;
+      --poster-color: transparent;
+    }
+
+    .cw-3d-controls {
+      position: relative;
+      z-index: 5;
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .cw-3d-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(9, 13, 20, 0.72);
+      border: 1px solid rgba(140, 218, 255, 0.28);
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .cw-3d-hint mat-icon { font-size: 16px; width: 16px; height: 16px; color: #8cdaff; }
+
+    .cw-3d-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cw-3d-toggle:hover { background: rgba(255, 255, 255, 0.18); }
+    .cw-3d-toggle mat-icon { font-size: 16px; width: 16px; height: 16px; }
+
     .cw-hero-reflection {
       position: relative;
       z-index: 1;
@@ -593,6 +679,7 @@ export class StoreMyCollectionComponent implements OnInit {
   readonly carregando = signal(false);
   readonly carros = signal<CarroGaragem3D[]>([]);
   readonly indiceAtivo = signal(0);
+  readonly autoRotacao = signal(true);
 
   readonly carroAtivo = computed(() => {
     const lista = this.carros();
@@ -649,14 +736,56 @@ export class StoreMyCollectionComponent implements OnInit {
             quantidadeTotal: it.quantidade,
             ultimoPedidoNumero: ped.numeroPedido,
             ultimoPedidoId: ped.id,
+            ultimoPedidoStatus: ped.status,
             categoria: prodCatalogo?.categoriaNome || 'Die-Cast'
           });
         }
       }
     }
 
-    this.carros.set(Array.from(mapa.values()));
+    const lista = Array.from(mapa.values());
+    this.carros.set(lista);
     this.indiceAtivo.set(0);
+    void this.detectarModelos3D(lista);
+  }
+
+  private async detectarModelos3D(lista: CarroGaragem3D[]): Promise<void> {
+    const atualizada = await Promise.all(
+      lista.map(async (carro) => {
+        const candidatos = this.candidatosGlb(carro.idProduto, carro.nome);
+        for (const url of candidatos) {
+          if (await this.arquivoGlbExiste(url)) {
+            return { ...carro, modelo3dUrl: url };
+          }
+        }
+        return carro;
+      })
+    );
+    if (atualizada.some((c) => !!c.modelo3dUrl)) {
+      this.carros.set(atualizada);
+    }
+  }
+
+  private candidatosGlb(idProduto: number, nome: string): string[] {
+    const norm = nome
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    const lista = [`/assets/models/carro-${idProduto}.glb`];
+    const match = RENDERS_3D_CARROS.find((r) => r.keywords.some((kw) => norm.includes(kw)));
+    if (match) lista.push(match.glb);
+    return lista;
+  }
+
+  private async arquivoGlbExiste(url: string): Promise<boolean> {
+    try {
+      const resp = await fetch(url, { method: 'HEAD' });
+      if (!resp.ok) return false;
+      const tipo = (resp.headers.get('content-type') || '').toLowerCase();
+      return !tipo.includes('text/html');
+    } catch {
+      return false;
+    }
   }
 
   private resolverRender3D(nome: string, fallback?: string): string {

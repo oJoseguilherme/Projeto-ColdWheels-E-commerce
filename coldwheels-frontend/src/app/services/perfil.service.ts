@@ -36,7 +36,7 @@ export class PerfilService {
   }
 
   atualizarCampoSimples(
-    campo: 'nomePreferencia' | 'enderecoFiscal' | 'ocupacao' | 'nomeUsuario' | 'twoFactorAtivo',
+    campo: 'nomePreferencia' | 'enderecoFiscal' | 'ocupacao' | 'nomeUsuario' | 'twoFactorAtivo' | 'cpf',
     valor?: string,
     twoFactorAtivo?: boolean
   ): Observable<PerfilUsuarioDto> {

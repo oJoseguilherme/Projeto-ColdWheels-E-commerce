@@ -53,6 +53,8 @@ export interface EnderecoCliente {
   cidade: string;
   uf: string;
   padrao: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface CartaoSalvoSimulado {

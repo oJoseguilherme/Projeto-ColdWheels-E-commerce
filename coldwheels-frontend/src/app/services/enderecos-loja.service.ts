@@ -7,6 +7,18 @@ import type { EnderecoCliente } from './store-consumer.service';
 type Dados = Omit<EnderecoCliente, 'id' | 'padrao'>;
 interface Registro { id: string; dados: Dados; padrao: boolean }
 
+export interface EnderecoMapsResolvido {
+  nomeLocal: string;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 @Injectable()
 export class EnderecosLojaService {
   private readonly http = inject(HttpClient);
@@ -42,5 +54,17 @@ export class EnderecosLojaService {
   async remover(id: string): Promise<void> {
     await firstValueFrom(this.http.delete(this.url + '/' + id));
     await this.carregar();
+  }
+
+  async resolverLinkMaps(url: string): Promise<EnderecoMapsResolvido> {
+    return firstValueFrom(this.http.post<EnderecoMapsResolvido>('/api/enderecos/maps', { url }));
+  }
+
+  async buscarEnderecoPorCoordenadas(lat: number, lon: number): Promise<EnderecoMapsResolvido> {
+    return firstValueFrom(
+      this.http.get<EnderecoMapsResolvido>('/api/enderecos/maps/reverso', {
+        params: { lat: String(lat), lon: String(lon) }
+      })
+    );
   }
 }

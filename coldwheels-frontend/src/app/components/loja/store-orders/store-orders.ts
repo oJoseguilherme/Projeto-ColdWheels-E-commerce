@@ -281,24 +281,39 @@ import { catchError, of } from 'rxjs';
           @if (pedidosReais().length > 0) {
             <section class="cw-real-orders-box">
               <h2><mat-icon>location_on</mat-icon> Meus pedidos ({{ pedidosReais().length }})</h2>
-              <div class="cw-real-grid">
+              <div class="cw-real-list">
                 @for (pr of pedidosReais(); track pr.id) {
-                  <article class="cw-real-card">
-                    <div>
-                      <strong>{{ pr.numeroPedido }}</strong>
-                      <small>{{ statusPedidoApi[pr.status] }} · {{ pr.itensTotais }} item(ns) · {{ formatar(pr.quantiaTotal) }}</small>
-                      @if (pr.pagamento) { <small>{{ nomesPagamento[pr.pagamento] }}{{ pr.pixReal ? '' : ' · demonstração' }}</small> }
+                  <article class="cw-real-row">
+                    <div class="cw-real-left">
+                      <div class="cw-real-thumb">
+                        <img [src]="imagemPedido(pr)" [alt]="resumoItensPedido(pr) || pr.numeroPedido" />
+                        @if ((pr.itens?.length ?? 0) > 1) {
+                          <span class="cw-real-thumb-more">+{{ pr.itens!.length - 1 }}</span>
+                        }
+                      </div>
+                      <div class="cw-real-info">
+                        <strong>{{ pr.numeroPedido }}</strong>
+                        @if (resumoItensPedido(pr); as resumo) {
+                          <span class="cw-real-items-summary">{{ resumo }}</span>
+                        }
+                        <small>
+                          {{ statusPedidoApi[pr.status] }} · {{ pr.itensTotais }} item(ns) · {{ formatar(pr.quantiaTotal) }}
+                          @if (pr.pagamento) { · {{ nomesPagamento[pr.pagamento] }}{{ pr.pixReal ? '' : ' · demonstração' }} }
+                        </small>
+                      </div>
                     </div>
-                    @if (pr.pixReal && pr.status === 'PENDENTE') {
-                      <a routerLink="/loja/checkout" [queryParams]="{ pix: pr.id }" class="cw-btn-pri">
-                        <mat-icon>pix</mat-icon> Pagar com Pix
-                      </a>
-                    }
-                    @if (pr.status === 'PAGO' || pr.status === 'ENVIADO' || pr.status === 'ENTREGUE') {
-                      <a [routerLink]="['/rastrear', pr.id]" class="cw-btn-pri">
-                        <mat-icon>map</mat-icon> {{ pr.status === 'PAGO' ? 'Marcar destino' : 'Rastrear entrega' }}
-                      </a>
-                    }
+                    <div class="cw-real-actions">
+                      @if (pr.pixReal && pr.status === 'PENDENTE') {
+                        <a routerLink="/loja/checkout" [queryParams]="{ pix: pr.id }" class="cw-btn-pri">
+                          <mat-icon>pix</mat-icon> Pagar com Pix
+                        </a>
+                      }
+                      @if (pr.status === 'ENVIADO') {
+                        <a [routerLink]="['/rastrear', pr.id]" class="cw-btn-pri">
+                          <mat-icon>map</mat-icon> Rastrear entrega
+                        </a>
+                      }
+                    </div>
                   </article>
                 }
               </div>
@@ -577,16 +592,37 @@ import { catchError, of } from 'rxjs';
       display: grid; gap: 12px;
     }
     .cw-real-orders-box h2 { margin: 0; font-size: 1.05rem; color: #0c4a6e; display: flex; align-items: center; gap: 6px; }
-    .cw-real-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-    .cw-real-card {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    .cw-real-list { display: flex; flex-direction: column; gap: 10px; }
+    .cw-real-row {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
     }
-    .cw-real-card div { display: flex; flex-direction: column; }
-    .cw-real-card small { color: #64748b; }
+    .cw-real-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+    .cw-real-thumb {
+      position: relative; width: 64px; height: 64px; flex-shrink: 0;
+      border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .cw-real-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+    .cw-real-thumb-more {
+      position: absolute; bottom: 2px; right: 2px;
+      background: rgba(15, 23, 42, 0.82); color: #fff;
+      font-size: 0.68rem; font-weight: 700; padding: 1px 5px; border-radius: 999px;
+    }
+    .cw-real-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .cw-real-info strong { font-size: 0.95rem; color: #0f172a; }
+    .cw-real-items-summary {
+      font-size: 0.85rem; color: #334155; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cw-real-info small { color: #64748b; font-size: 0.82rem; }
+    .cw-real-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .cw-real-actions .cw-btn-pri { white-space: nowrap; }
     @media (max-width: 900px) {
       .cw-det-grid { grid-template-columns: 1fr; }
       .cw-progress-bar { grid-template-columns: repeat(2, 1fr); }
+      .cw-real-row { flex-direction: column; align-items: stretch; }
+      .cw-real-actions { justify-content: flex-end; }
     }
   `]
 })
@@ -659,6 +695,7 @@ export class StoreOrdersComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    this.consumer.carregarCatalogo().subscribe();
     if (this.auth.autenticado()) {
       this.pedidoService.getMeusPedidos().pipe(catchError(() => of([] as Pedido[]))).subscribe((lista) => {
         this.pedidosReais.set(lista);
@@ -668,6 +705,33 @@ export class StoreOrdersComponent implements OnInit, OnDestroy {
       this.pedidoId.set(params.get('id'));
       this.modalDoc.set(null);
     });
+  }
+
+  imagemPedido(pr: Pedido): string {
+    const primeiro = pr.itens?.[0];
+    if (primeiro) {
+      const prod = this.consumer
+        .produtos()
+        .find((p) => p.tipo === primeiro.tipoProduto && p.id === primeiro.idProduto);
+      if (prod?.imagemUrl) {
+        return prod.imagemUrl;
+      }
+      if (primeiro.tipoProduto === 'PISTA') {
+        return '/assets/showcase/pista-loop.png';
+      }
+    }
+    return '/assets/showcase/carro-porsche.png';
+  }
+
+  resumoItensPedido(pr: Pedido): string {
+    const itens = pr.itens;
+    if (!itens?.length) return '';
+    const primeiro = itens[0];
+    const prod = this.consumer
+      .produtos()
+      .find((p) => p.tipo === primeiro.tipoProduto && p.id === primeiro.idProduto);
+    const nome = primeiro.nomeProduto || prod?.nome || 'Produto ColdWheels';
+    return itens.length > 1 ? `${nome} (+${itens.length - 1} outro${itens.length > 2 ? 's' : ''})` : nome;
   }
 
   ngOnDestroy(): void {
