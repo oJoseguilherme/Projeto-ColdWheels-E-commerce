@@ -4,6 +4,19 @@ import { Observable } from 'rxjs';
 
 export type StatusPedido = 'PENDENTE' | 'PAGO' | 'ENVIADO' | 'ENTREGUE' | 'CANCELADO';
 
+export const ROTULOS_STATUS_PEDIDO: Record<StatusPedido, string> = {
+  PENDENTE: 'Aguardando pagamento', PAGO: 'Pagamento confirmado',
+  ENVIADO: 'Enviado', ENTREGUE: 'Entregue', CANCELADO: 'Cancelado'
+};
+
+export const NOMES_PAGAMENTO = {
+  PIX: 'Pix',
+  CARTAO: 'Cartão de crédito',
+  BOLETO: 'Boleto bancário'
+};
+
+export type FormaPagamento = keyof typeof NOMES_PAGAMENTO;
+
 export interface ItemPedidoDTO {
   id: number;
   tipoProduto: 'CARRINHO' | 'PISTA' | string;
@@ -22,13 +35,14 @@ export interface Pedido {
   itensTotais: number;
   quantiaTotal: number;
   status: StatusPedido;
+  pagamento?: FormaPagamento | null;
   itens?: ItemPedidoDTO[];
 }
 
 export interface CriarPedidoClientePayload {
   tentativa: string;
   enderecoId: string;
-  pagamento: string;
+  pagamento: FormaPagamento;
   modalidade: string;
   cupom?: string;
   totalEsperado: number;

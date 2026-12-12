@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 
 import { AuthService } from '../../../auth/auth.service';
 import { CartService } from '../../../services/cart.service';
-import { Pedido, PedidoService } from '../../../services/pedido.service';
+import { NOMES_PAGAMENTO, Pedido, PedidoService, ROTULOS_STATUS_PEDIDO } from '../../../services/pedido.service';
 import {
   PedidoCliente,
   STATUS_PEDIDO_INFO,
@@ -280,17 +280,20 @@ import { catchError, of } from 'rxjs';
           <!-- Pedidos reais do backend com rastreamento ao vivo -->
           @if (pedidosReais().length > 0) {
             <section class="cw-real-orders-box">
-              <h2><mat-icon>location_on</mat-icon> Seus pedidos reais com rastreamento em tempo real ({{ pedidosReais().length }})</h2>
+              <h2><mat-icon>location_on</mat-icon> Meus pedidos ({{ pedidosReais().length }})</h2>
               <div class="cw-real-grid">
                 @for (pr of pedidosReais(); track pr.id) {
                   <article class="cw-real-card">
                     <div>
                       <strong>{{ pr.numeroPedido }}</strong>
-                      <small>{{ pr.status }} · {{ pr.itensTotais }} item(ns) · {{ formatar(pr.quantiaTotal) }}</small>
+                      <small>{{ statusPedidoApi[pr.status] }} · {{ pr.itensTotais }} item(ns) · {{ formatar(pr.quantiaTotal) }}</small>
+                      @if (pr.pagamento) { <small>{{ nomesPagamento[pr.pagamento] }} · demonstração</small> }
                     </div>
-                    <a [routerLink]="['/rastrear', pr.id]" class="cw-btn-pri">
-                      <mat-icon>map</mat-icon> Rastrear ao vivo
-                    </a>
+                    @if (pr.status === 'ENVIADO' || pr.status === 'ENTREGUE') {
+                      <a [routerLink]="['/rastrear', pr.id]" class="cw-btn-pri">
+                        <mat-icon>map</mat-icon> Rastrear entrega
+                      </a>
+                    }
                   </article>
                 }
               </div>
@@ -591,6 +594,8 @@ export class StoreOrdersComponent implements OnInit, OnDestroy {
   readonly consumer = inject(StoreConsumerService);
   private readonly ui = inject(StoreUiService);
 
+  readonly nomesPagamento = NOMES_PAGAMENTO;
+  readonly statusPedidoApi = ROTULOS_STATUS_PEDIDO;
   readonly pedidosReais = signal<Pedido[]>([]);
   readonly pedidoRealIdSelecionado = computed(() => {
     const ped = this.pedidoAtual();

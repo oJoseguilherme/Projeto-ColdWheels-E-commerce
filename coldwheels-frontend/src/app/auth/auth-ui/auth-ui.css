@@ -556,3 +556,17 @@ input[type='password']::-ms-clear {
 }
 
 .auth-ui-google-note { color: #94a3b8; font-size: .82rem; line-height: 1.4; margin-top: 8px; }
+
+
+.auth-ui-sugestao {
+  align-self: flex-start;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: #8ed8ff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.auth-ui-sugestao:hover { text-decoration: underline; }
+.auth-ui-sugestao:focus-visible { outline: 2px solid #8ed8ff; outline-offset: 3px; }

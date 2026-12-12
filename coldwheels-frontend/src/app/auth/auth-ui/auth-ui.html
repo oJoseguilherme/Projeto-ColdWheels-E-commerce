@@ -241,6 +241,9 @@
                 </button>
               </div>
 
+              <button type="button" class="auth-ui-sugestao" (click)="sugerirSenha()" [disabled]="enviando()">
+                Sugerir senha forte
+              </button>
               @if (senhaTocada || senha.length > 0) {
                 <div class="auth-ui-strength">
                   <div class="auth-ui-strength-bar">

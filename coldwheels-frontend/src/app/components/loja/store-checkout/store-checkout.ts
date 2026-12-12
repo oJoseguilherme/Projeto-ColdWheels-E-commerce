@@ -7,7 +7,7 @@ import { catchError, of } from 'rxjs';
 import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
 import { CartService } from '../../../services/cart.service';
-import { Pedido, PedidoService } from '../../../services/pedido.service';
+import { FormaPagamento, NOMES_PAGAMENTO, Pedido, PedidoService, ROTULOS_STATUS_PEDIDO } from '../../../services/pedido.service';
 import {
   EnderecoCliente,
   OpcaoFrete,
@@ -57,11 +57,19 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
         } @else if (pedidoCriado(); as ped) {
           <section class="cw-result-card res-pendente">
             <div class="cw-res-icon"><mat-icon>schedule</mat-icon></div>
-            <h1>Pedido reservado</h1>
-            <p>Pedido <strong>{{ ped.numeroPedido }}</strong> registrado por {{ formatar(ped.quantiaTotal) }}. O pagamento aguarda confirmação.</p>
+            <h1>{{ ped.status === 'PENDENTE' ? 'Pedido reservado' : 'Pedido registrado' }}</h1>
+            @if (ped.status === 'PENDENTE') {
+              <p>O estoque foi reservado até a confirmação do pagamento.</p>
+            }
+            <dl class="cw-recibo">
+              <div><dt>Pedido</dt><dd>{{ ped.numeroPedido }}</dd></div>
+              <div><dt>Forma de pagamento</dt><dd>{{ nomesPagamento[ped.pagamento ?? formaPagamento()] }}</dd></div>
+              <div><dt>Total do pedido</dt><dd>{{ formatar(ped.quantiaTotal) }}</dd></div>
+              <div><dt>Status</dt><dd [class.cw-pendente]="ped.status === 'PENDENTE'">{{ statusPedido[ped.status] }}</dd></div>
+            </dl>
+            <p class="cw-pagamento-aviso">Pedido de demonstração. Nenhuma cobrança foi gerada.</p>
             <div class="cw-res-actions">
-              <a [routerLink]="['/rastrear', ped.id]" class="cw-btn-pri">Acompanhar entrega</a>
-              <a routerLink="/meus-pedidos" class="cw-btn-sec">Ver meus pedidos</a>
+              <a routerLink="/meus-pedidos" class="cw-btn-pri">Ver meus pedidos</a>
               <a routerLink="/" class="cw-btn-sec">Voltar para a loja</a>
             </div>
           </section>
@@ -232,20 +240,18 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
 
               <!-- ETAPA 3: FORMA DE PAGAMENTO -->
               @if (etapa() === 3) {
-                <h2>3. Forma de pagamento</h2>
-                <div class="cw-pay-tabs">
-                  <button type="button" [class.active]="formaPagamento() === 'PIX'" (click)="formaPagamento.set('PIX')">
-                    <mat-icon>pix</mat-icon> Pix
-                  </button>
-                  <button type="button" [class.active]="formaPagamento() === 'CARTAO'" (click)="formaPagamento.set('CARTAO')">
-                    <mat-icon>credit_card</mat-icon> Cartão de crédito
-                  </button>
-                  <button type="button" [class.active]="formaPagamento() === 'BOLETO'" (click)="formaPagamento.set('BOLETO')">
-                    <mat-icon>receipt_long</mat-icon> Boleto bancário
-                  </button>
-                </div>
-
-                <p>O pedido ficará reservado até a confirmação do pagamento.</p>
+                <h2>Forma de pagamento</h2>
+                <fieldset class="cw-pay-methods">
+                  <legend>Como você prefere pagar?</legend>
+                  @for (opcao of meiosPagamento; track opcao.id) {
+                    <label class="cw-pay-option" [class.active]="formaPagamento() === opcao.id">
+                      <input type="radio" name="pagamento" [value]="opcao.id" [ngModel]="formaPagamento()" (ngModelChange)="formaPagamento.set($event)" />
+                      <mat-icon aria-hidden="true">{{ opcao.icone }}</mat-icon>
+                      <span><strong>{{ nomesPagamento[opcao.id] }}</strong><small>{{ opcao.descricao }}</small></span>
+                    </label>
+                  }
+                </fieldset>
+                <p class="cw-pagamento-aviso">Ambiente de demonstração. A forma escolhida será registrada no pedido e o pagamento ficará pendente. Não informe dados bancários ou de cartão.</p>
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" (click)="etapa.set(2)">Voltar</button>
@@ -270,14 +276,14 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                   <div class="cw-rev-box">
                     <h4>Pagamento</h4>
                     <p>
-                      {{ formaPagamento() === 'PIX' ? 'Pix à vista' : formaPagamento() === 'BOLETO' ? 'Boleto bancário' : 'Cartão de crédito' }}
+                      {{ nomesPagamento[formaPagamento()] }} · {{ formatar(total()) }}
                     </p>
                   </div>
                 </div>
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" [disabled]="!entregaSelecionada()" (click)="etapa.set(3)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Confirmar pedido de {{ formatar(total()) }}</button>
+                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Reservar pedido · {{ formatar(total()) }}</button>
                 </div>
               }
             </section>
@@ -509,18 +515,21 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .cw-ship-price { font-weight: 700; color: #00a650; }
     .cw-addr-form { padding: 16px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 16px; }
     .cw-addr-form h3 { margin: 0 0 12px; font-size: 1rem; }
-    .cw-pay-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-    .cw-pay-tabs button {
-      padding: 12px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff;
-      display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; font-size: 0.84rem; cursor: pointer;
-    }
-    .cw-pay-tabs button.active { border-color: #0284c7; background: #f0f9ff; color: #0369a1; }
-    .cw-pay-detail { padding: 16px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 14px; }
-    .cw-pay-detail h3 { margin: 0 0 8px; font-size: 0.98rem; }
-    .cw-pay-detail p { margin: 0; font-size: 0.88rem; color: #475569; }
-    .cw-sim-box { padding: 12px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; font-size: 0.84rem; }
-    .cw-sim-box label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 600; color: #92400e; }
-    .cw-sim-box select { padding: 6px 10px; border-radius: 6px; border: 1px solid #fcd34d; }
+    .cw-pay-methods { display: grid; gap: 10px; margin: 12px 0; padding: 0; border: 0; }
+    .cw-pay-methods legend { margin-bottom: 10px; font-size: .92rem; color: #475569; }
+    .cw-pay-option { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px;
+      min-height: 72px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 12px; cursor: pointer; }
+    .cw-pay-option.active, .cw-pay-option:focus-within { border-color: #0369a1; background: #f0f9ff; }
+    .cw-pay-option input { width: 17px; height: 17px; accent-color: #0369a1; }
+    .cw-pay-option mat-icon { color: #0369a1; }
+    .cw-pay-option small { display: block; color: #475569; margin-top: 4px; }
+    .cw-pagamento-aviso { margin: 12px 0; padding: 12px 14px; border-radius: 10px;
+      background: #f1f5f9; color: #334155; font-size: .9rem; line-height: 1.45; }
+    .cw-recibo { box-sizing: border-box; width: 100%; margin: 6px 0; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 14px; }
+    .cw-recibo div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 0; text-align: left; }
+    .cw-recibo div + div { border-top: 1px solid #e2e8f0; }
+    .cw-recibo dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+    .cw-pendente { color: #92400e; }
     .cw-review-blocks { display: grid; gap: 12px; }
     .cw-rev-box { padding: 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
     .cw-rev-box h4 { margin: 0 0 4px; font-size: 0.9rem; color: #0369a1; }
@@ -565,11 +574,6 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .res-confirmado .cw-res-icon { background: #dcfce7; color: #15803d; }
     .res-pendente .cw-res-icon { background: #fef3c7; color: #b45309; }
     .res-recusado .cw-res-icon, .res-expirado .cw-res-icon { background: #fee2e2; color: #dc2626; }
-    .cw-pix-box {
-      width: 100%; padding: 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
-      display: grid; gap: 8px;
-    }
-    .cw-pix-box code { word-break: break-all; font-size: 0.78rem; color: #334155; }
     .cw-res-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
     .cw-spinner {
       width: 48px; height: 48px; border-radius: 50%;
@@ -579,7 +583,7 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     @media (max-width: 920px) {
       .cw-checkout-grid { grid-template-columns: 1fr; }
       .cw-stepper { grid-template-columns: 1fr 1fr; }
-      .cw-form-grid, .cw-pay-tabs { grid-template-columns: 1fr; }
+      .cw-form-grid { grid-template-columns: 1fr; }
     }
   `]
 })
@@ -610,7 +614,14 @@ export class StoreCheckoutComponent implements OnInit {
   readonly opcoesEntrega = signal<OpcaoFrete[]>([]);
   readonly entregaSelecionada = signal<OpcaoFrete | null>(null);
 
-  readonly formaPagamento = signal<'PIX' | 'CARTAO' | 'BOLETO'>('PIX');
+  readonly nomesPagamento = NOMES_PAGAMENTO;
+  readonly statusPedido = ROTULOS_STATUS_PEDIDO;
+  readonly meiosPagamento: { id: FormaPagamento; icone: string; descricao: string }[] = [
+    { id: 'PIX', icone: 'pix', descricao: 'Pagamento à vista por transferência instantânea' },
+    { id: 'CARTAO', icone: 'credit_card', descricao: 'Pagamento à vista no cartão de crédito' },
+    { id: 'BOLETO', icone: 'receipt_long', descricao: 'Pagamento à vista por boleto bancário' }
+  ];
+  readonly formaPagamento = signal<FormaPagamento>('PIX');
 
 
   readonly enderecoAtual = computed(() =>

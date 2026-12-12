@@ -31,7 +31,7 @@ import { StoreFooterComponent } from '../shared/store-footer/store-footer';
           <section class="cw-amz-card cw-amz-empty">
             <mat-icon>shopping_cart</mat-icon>
             <h1>Seu carrinho da ColdWheels está vazio</h1>
-            <p>Adicione miniaturas die-cast ou pistas oficiais para aproveitar frete grátis e parcelamento sem juros.</p>
+            <p>Adicione miniaturas die-cast ou pistas oficiais para continuar.</p>
             <div class="cw-empty-btns">
               <a routerLink="/loja/carros" class="cw-amz-btn-pri">Explorar Carros</a>
               <a routerLink="/loja/pistas" class="cw-amz-btn-sec">Explorar Pistas</a>
