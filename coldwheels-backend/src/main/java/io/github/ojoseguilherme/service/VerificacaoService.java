@@ -7,13 +7,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import io.github.ojoseguilherme.messaging.VerificacaoProducer;
 import io.github.ojoseguilherme.model.CodigoVerificacao;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -25,8 +26,8 @@ public class VerificacaoService {
     private static final int MAX_TENTATIVAS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    @Inject
-    VerificacaoProducer producer;
+    @Inject VerificacaoProducer producer;
+    @Inject EntityManager em;
 
     @Transactional
     public void gerarEEnviarCodigo(
@@ -41,13 +42,15 @@ public class VerificacaoService {
             throw erro(Response.Status.BAD_REQUEST, "E-mail de destino obrigatório para envio do código.");
         }
 
-        // Invalida códigos anteriores pendentes para a mesma finalidade
-        List<CodigoVerificacao> anteriores = CodigoVerificacao.list(
-                "identificador = ?1 and finalidade = ?2 and usado = false",
-                identificador, finalidade);
-        for (CodigoVerificacao ant : anteriores) {
-            ant.usado = true;
+        bloquear(identificador, finalidade);
+        Instant agora = Instant.now();
+        CodigoVerificacao ultimo = CodigoVerificacao.find(
+                "identificador = ?1 and finalidade = ?2 order by criadoEm desc", identificador, finalidade).firstResult();
+        if (ultimo != null && ultimo.criadoEm.plusSeconds(60).isAfter(agora)) {
+            throw erro(Response.Status.TOO_MANY_REQUESTS, "Aguarde um minuto para solicitar outro código.");
         }
+        CodigoVerificacao.update("usado = true where identificador = ?1 and finalidade = ?2 and usado = false",
+                identificador, finalidade);
 
         String codigo = String.format("%06d", RANDOM.nextInt(1_000_000));
         byte[] saltBytes = new byte[16];
@@ -56,12 +59,12 @@ public class VerificacaoService {
 
         CodigoVerificacao registro = new CodigoVerificacao();
         registro.identificador = identificador;
-        registro.destinoEmail = destinoEmail.trim().toLowerCase();
+        registro.destinoEmail = destinoEmail.trim().toLowerCase(Locale.ROOT);
         registro.canal = canal != null && !canal.isBlank() ? canal.trim().toUpperCase() : "EMAIL";
         registro.finalidade = finalidade;
         registro.salt = salt;
         registro.codigoHash = sha256(salt + ":" + codigo);
-        registro.criadoEm = Instant.now();
+        registro.criadoEm = agora;
         registro.expiraEm = registro.criadoEm.plus(Duration.ofMinutes(EXPIRA_MINUTOS));
         registro.usado = false;
         registro.tentativas = 0;
@@ -78,8 +81,15 @@ public class VerificacaoService {
                 EXPIRA_MINUTOS);
     }
 
-    @Transactional
-    public CodigoVerificacao validarCodigo(String identificador, String finalidade, String codigoDigitado) {
+    @Transactional(value = Transactional.TxType.REQUIRES_NEW, dontRollbackOn = WebApplicationException.class)
+    public void validarCodigo(String identificador, String finalidade, String codigoDigitado) {
+        validarCodigo(identificador, finalidade, codigoDigitado, null);
+    }
+
+    // Persiste o consumo e as tentativas mesmo se a operação chamadora falhar.
+    @Transactional(value = Transactional.TxType.REQUIRES_NEW, dontRollbackOn = WebApplicationException.class)
+    public void validarCodigo(String identificador, String finalidade, String codigoDigitado, String valorEsperado) {
+        bloquear(identificador, finalidade);
         if (codigoDigitado == null || !codigoDigitado.trim().matches("\\d{6}")) {
             throw erro(Response.Status.BAD_REQUEST, "Informe um código válido de 6 dígitos.");
         }
@@ -110,18 +120,25 @@ public class VerificacaoService {
         if (!igual) {
             registro.tentativas++;
             int restantes = MAX_TENTATIVAS - registro.tentativas;
-            throw erro(Response.Status.BAD_REQUEST,
+            throw erro(restantes > 0 ? Response.Status.BAD_REQUEST : Response.Status.TOO_MANY_REQUESTS,
                     restantes > 0
                             ? "Código incorreto. Você ainda tem " + restantes + " tentativa(s)."
                             : "Código bloqueado por excesso de tentativas. Solicite um novo código.");
         }
 
+        if (!java.util.Objects.equals(registro.payloadPendente, valorEsperado)) {
+            throw erro(Response.Status.BAD_REQUEST, "O valor mudou. Solicite outro código para confirmar.");
+        }
         registro.usado = true;
-        return registro;
+    }
+
+    private void bloquear(String identificador, String finalidade) {
+        em.createNativeQuery("select 1 from pg_advisory_xact_lock(hashtext(?1), hashtext(?2))")
+                .setParameter(1, identificador).setParameter(2, finalidade).getSingleResult();
     }
 
     public static String mascararEmail(String email) {
-        if (email == null || !email.contains("@")) return "***";
+        if (email == null || email.indexOf('@') < 1) return "***";
         String[] partes = email.split("@", 2);
         String local = partes[0];
         String visivel = local.length() <= 2 ? local.substring(0, 1) : local.substring(0, 2);

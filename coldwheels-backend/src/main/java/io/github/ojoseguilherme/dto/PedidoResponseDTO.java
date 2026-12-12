@@ -1,5 +1,6 @@
 package io.github.ojoseguilherme.dto;
 
+import io.github.ojoseguilherme.model.ValoresCheckout;
 import java.util.List;
 
 public record PedidoResponseDTO(
@@ -11,6 +12,8 @@ public record PedidoResponseDTO(
     Integer itensTotais,
     Double quantiaTotal,
     String status,
-    List<ItemPedidoResponseDTO> itens
+    List<ItemPedidoResponseDTO> itens,
+    DadosEnderecoLoja enderecoEntrega,
+    ValoresCheckout valores, String pagamento
 ) {
 }

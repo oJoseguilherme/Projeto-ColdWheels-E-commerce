@@ -112,17 +112,17 @@ export const routes: Routes = [
 
   // 4. Carrinho de compras & 5. Checkout
   { path: 'loja/carrinho', component: StoreCartComponent, title: 'Carrinho de Compras — ColdWheels' },
-  { path: 'loja/checkout', component: StoreCheckoutComponent, title: 'Finalizar Compra — ColdWheels' },
+  { path: 'loja/checkout', component: StoreCheckoutComponent, canActivate: [acesso], data: { acesso: 'conta' }, title: 'Finalizar Compra — ColdWheels' },
 
   // 6. Área do cliente
-  { path: 'minha-conta', component: StoreAccountComponent, data: { abaConta: 'visao-geral' }, title: 'Minha Conta — ColdWheels' },
-  { path: 'minha-conta/dados', component: StoreAccountComponent, data: { abaConta: 'dados' }, title: 'Dados Pessoais — ColdWheels' },
-  { path: 'minha-conta/enderecos', component: StoreAccountComponent, data: { abaConta: 'enderecos' }, title: 'Meus Endereços — ColdWheels' },
-  { path: 'minha-conta/pagamentos', component: StoreAccountComponent, data: { abaConta: 'pagamentos' }, title: 'Formas de Pagamento — ColdWheels' },
-  { path: 'minha-conta/favoritos', component: StoreAccountComponent, data: { abaConta: 'favoritos' }, title: 'Meus Favoritos — ColdWheels' },
-  { path: 'minha-conta/notificacoes', component: StoreAccountComponent, data: { abaConta: 'notificacoes' }, title: 'Notificações — ColdWheels' },
-  { path: 'minha-conta/preferencias', component: StoreAccountComponent, data: { abaConta: 'preferencias' }, title: 'Preferências de Comunicação — ColdWheels' },
-  { path: 'minha-conta/seguranca', component: StoreAccountComponent, data: { abaConta: 'seguranca' }, title: 'Privacidade e Segurança — ColdWheels' },
+  { path: 'minha-conta', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'visao-geral' }, title: 'Minha Conta — ColdWheels' },
+  { path: 'minha-conta/dados', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'dados' }, title: 'Dados Pessoais — ColdWheels' },
+  { path: 'minha-conta/enderecos', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'enderecos' }, title: 'Meus Endereços — ColdWheels' },
+  { path: 'minha-conta/pagamentos', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'pagamentos' }, title: 'Formas de Pagamento — ColdWheels' },
+  { path: 'minha-conta/favoritos', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'favoritos' }, title: 'Meus Favoritos — ColdWheels' },
+  { path: 'minha-conta/notificacoes', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'notificacoes' }, title: 'Notificações — ColdWheels' },
+  { path: 'minha-conta/preferencias', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'preferencias' }, title: 'Preferências de Comunicação — ColdWheels' },
+  { path: 'minha-conta/seguranca', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'seguranca' }, title: 'Privacidade e Segurança — ColdWheels' },
 
   // 7. Pedidos e acompanhamento
   { path: 'meus-pedidos', component: StoreOrdersComponent, title: 'Meus Pedidos — ColdWheels' },

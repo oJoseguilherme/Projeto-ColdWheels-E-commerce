@@ -2,7 +2,8 @@ package io.github.ojoseguilherme.messaging;
 
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.eclipse.microprofile.reactive.messaging.Emitter;
-import org.jboss.logging.Logger;
+import java.util.concurrent.TimeUnit;
+import jakarta.ws.rs.ServiceUnavailableException;
 
 import io.vertx.core.json.JsonObject;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -11,11 +12,9 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class VerificacaoProducer {
 
-    private static final Logger LOG = Logger.getLogger(VerificacaoProducer.class);
-
     @Inject
     @Channel("verificacao-out")
-    Emitter<String> emitter;
+    Emitter<JsonObject> emitter;
 
     public void publicarCodigo(
             String destinoEmail,
@@ -32,8 +31,13 @@ public class VerificacaoProducer {
                 .put("nomeUsuario", nomeUsuario != null ? nomeUsuario : "Colecionador")
                 .put("expiraMinutos", expiraMinutos);
 
-        LOG.infof("[RabbitMQ Producer] Publicando OTP na fila coldwheels.verificacao (canal=%s, finalidade=%s, destino=%s)",
-                canal, finalidade, destinoEmail);
-        emitter.send(payload.encode());
+        try {
+            emitter.send(payload).toCompletableFuture().get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServiceUnavailableException("Envio do código indisponível.", 60L, e);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException | IllegalStateException e) {
+            throw new ServiceUnavailableException("Envio do código indisponível.", 60L, e);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.ojoseguilherme.resource;
 
+import java.util.Locale;
 import java.util.Map;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -32,6 +33,7 @@ public class PerfilVerificacaoResource {
     @Inject JsonWebToken jwt;
     @Inject ClienteRepository clientes;
     @Inject VerificacaoService verificacaoService;
+    @Inject io.github.ojoseguilherme.service.EnderecosLoja enderecos;
 
     public record PerfilResponse(
             String nomeCompleto,
@@ -100,13 +102,11 @@ public class PerfilVerificacaoResource {
     public Response solicitarVerificacao(@Valid @NotNull SolicitarVerificacaoRequest req) {
         PerfilUsuario perfil = obterOuCriarPerfil();
         String finalidade = mapearFinalidade(req.campo());
-        String destinoEmail = perfil.emailComunicacao;
-        if ("emailComunicacao".equals(req.campo()) && req.novoValor() != null && req.novoValor().contains("@")) {
-            destinoEmail = req.novoValor().trim().toLowerCase();
+        if (!"EMAIL".equals(req.canal())) {
+            throw new jakarta.ws.rs.BadRequestException("O código só pode ser enviado por e-mail.");
         }
-        if (destinoEmail == null || destinoEmail.isBlank()) {
-            destinoEmail = jwt.<String>getClaim("email");
-        }
+        String novoValor = normalizarValor(req.campo(), req.novoValor());
+        String destinoEmail = "emailComunicacao".equals(req.campo()) ? novoValor : jwt.<String>getClaim("email");
 
         verificacaoService.gerarEEnviarCodigo(
                 perfil.keycloakSubject,
@@ -114,10 +114,10 @@ public class PerfilVerificacaoResource {
                 req.canal(),
                 finalidade,
                 perfil.nomeCompleto,
-                null);
+                novoValor);
 
         return Response.ok(Map.of(
-                "mensagem", "Código de verificação enviado via RabbitMQ para " + VerificacaoService.mascararEmail(destinoEmail),
+                "mensagem", "Código de verificação solicitado para " + VerificacaoService.mascararEmail(destinoEmail),
                 "destinoMascarado", VerificacaoService.mascararEmail(destinoEmail),
                 "canal", req.canal().toUpperCase(),
                 "expiraMinutos", 5)).build();
@@ -130,9 +130,9 @@ public class PerfilVerificacaoResource {
         PerfilUsuario perfil = obterOuCriarPerfil();
         String finalidade = mapearFinalidade(req.campo());
 
-        verificacaoService.validarCodigo(perfil.keycloakSubject, finalidade, req.codigo());
+        String val = normalizarValor(req.campo(), req.valor());
+        verificacaoService.validarCodigo(perfil.keycloakSubject, finalidade, req.codigo(), val);
 
-        String val = req.valor().trim();
         switch (req.campo()) {
             case "nomeCompleto" -> {
                 perfil.nomeCompleto = val;
@@ -148,7 +148,7 @@ public class PerfilVerificacaoResource {
             }
             case "telefone" -> {
                 perfil.telefone = val;
-                perfil.telefoneVerificado = true;
+                perfil.telefoneVerificado = false;
             }
             default -> throw new WebApplicationException(
                     Response.status(Response.Status.BAD_REQUEST)
@@ -156,6 +156,23 @@ public class PerfilVerificacaoResource {
                             .build());
         }
         return toResponse(perfil);
+    }
+
+    private String normalizarValor(String campo, String valor) {
+        String limpo = valor == null ? "" : valor.trim();
+        boolean valido = switch (campo) {
+            case "nomeCompleto" -> !limpo.isBlank() && limpo.length() <= 160;
+            case "emailComunicacao" -> limpo.length() <= 160 && limpo.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
+            case "cpf" -> limpo.matches("[0-9]{11}|[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}");
+            case "telefone" -> limpo.length() <= 30 && limpo.matches("[0-9+() -]{10,30}")
+                    && limpo.replaceAll("[^0-9]", "").length() >= 10;
+            default -> false;
+        };
+        if (!valido) {
+            throw new WebApplicationException(Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("erro", "Confira o novo valor para este campo.")).build());
+        }
+        return "emailComunicacao".equals(campo) ? limpo.toLowerCase(Locale.ROOT) : limpo;
     }
 
     private String mapearFinalidade(String campo) {
@@ -173,6 +190,7 @@ public class PerfilVerificacaoResource {
 
     private PerfilUsuario obterOuCriarPerfil() {
         String sub = jwt.getSubject();
+        enderecos.bloquearConta(sub);
         PerfilUsuario existente = PerfilUsuario.buscarPorSubject(sub);
         if (existente != null) {
             return existente;

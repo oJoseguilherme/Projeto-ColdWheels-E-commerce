@@ -1,5 +1,6 @@
 package io.github.ojoseguilherme.service;
 
+import jakarta.persistence.LockModeType;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -34,9 +35,12 @@ public class RastreamentoEntregaService {
 
     @Transactional
     public LinkEntregadorResponseDTO iniciarOuGerarLink(Long pedidoId) {
-        Pedido pedido = pedidoRepository.findByIdOptional(pedidoId)
+        Pedido pedido = pedidoRepository.findByIdOptional(pedidoId, LockModeType.PESSIMISTIC_WRITE)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado com id: " + pedidoId));
 
+        if (pedido.getValores() != null && "PENDENTE".equals(pedido.getStatus())) {
+            throw new BusinessValidationException("Confirme o pagamento antes de iniciar a entrega.");
+        }
         if ("ENTREGUE".equalsIgnoreCase(pedido.getStatus()) || "CANCELADO".equalsIgnoreCase(pedido.getStatus())) {
             throw new BusinessValidationException(
                     "Não é possível iniciar rastreamento para um pedido com status " + pedido.getStatus() + ".");

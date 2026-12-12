@@ -10,9 +10,13 @@ const semPapel = { ...cliente, roles: [] };
 describe('Autorização das rotas ColdWheels', () => {
   it('visitante só entra na tela de acesso', () => {
     expect(destinoPermitido('entrada', visitante)).toBe(true);
-    for (const rota of [undefined, 'catalogo', 'cadastro', 'negado']) {
+    for (const rota of [undefined, 'catalogo', 'cadastro', 'negado', 'conta']) {
       expect(destinoPermitido(rota, visitante)).toBe('/entrar');
     }
+  });
+  it('protege checkout e endereços por papel', () => {
+    for (const s of [cliente, pendente, admin]) expect(destinoPermitido('conta', s)).toBe(true);
+    expect(destinoPermitido('conta', semPapel)).toBe('/sem-acesso');
   });
   it('cliente novo completa os dados no e-commerce', () => {
     expect(destinoPermitido('catalogo', pendente)).toBe('/completar-cadastro');

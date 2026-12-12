@@ -1,5 +1,6 @@
 package io.github.ojoseguilherme.service;
 
+import jakarta.persistence.LockModeType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -97,7 +98,7 @@ public class EstoqueServiceImpl implements EstoqueService {
     @Transactional
     public ItemEstoqueDTO ajustarEstoque(String tipo, Long id, AjusteEstoqueRequestDTO dto) {
         if ("CARRINHO".equalsIgnoreCase(tipo)) {
-            Carrinho carrinho = carrinhoRepository.findByIdOptional(id)
+            Carrinho carrinho = carrinhoRepository.findByIdOptional(id, LockModeType.PESSIMISTIC_WRITE)
                     .orElseThrow(() -> new ResourceNotFoundException("Carrinho não encontrado com id: " + id));
 
             int novoEstoque = (carrinho.getEstoque() != null ? carrinho.getEstoque() : 0) + dto.delta();
@@ -108,7 +109,7 @@ public class EstoqueServiceImpl implements EstoqueService {
             return toItemEstoqueDTO(carrinho);
 
         } else if ("PISTA".equalsIgnoreCase(tipo)) {
-            Pista pista = pistaRepository.findByIdOptional(id)
+            Pista pista = pistaRepository.findByIdOptional(id, LockModeType.PESSIMISTIC_WRITE)
                     .orElseThrow(() -> new ResourceNotFoundException("Pista não encontrada com id: " + id));
 
             int novoEstoque = (pista.getEstoque() != null ? pista.getEstoque() : 0) + dto.delta();

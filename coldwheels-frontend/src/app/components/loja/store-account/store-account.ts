@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 
+import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
 import { PerfilService, PerfilUsuarioDto } from '../../../services/perfil.service';
 import {
@@ -30,6 +31,7 @@ type AbaConta =
 @Component({
   selector: 'app-store-account',
   standalone: true,
+  providers: [EnderecosLojaService],
   imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, TiltCardComponent],
   template: `
     <div class="cw-page">
@@ -89,7 +91,7 @@ type AbaConta =
                   </a>
                   <a routerLink="/minha-conta/enderecos" class="cw-kpi-card">
                     <mat-icon>location_on</mat-icon>
-                    <strong>{{ consumer.enderecos().length }}</strong>
+                    <strong>{{ enderecos.itens().length }}</strong>
                     <span>Endereços salvos</span>
                   </a>
                   <a routerLink="/minha-conta/notificacoes" class="cw-kpi-card">
@@ -257,53 +259,28 @@ type AbaConta =
                       <div class="cw-verif-card">
                         @if (etapaVerif() === 'escolher-canal') {
                           <h2>Valide que esta é a sua conta</h2>
-                          <p class="cw-verif-sub">Escolha como quer receber o código de validação para alterar <strong>{{ campoProtegidoLabel() }}</strong>.</p>
+                          <p class="cw-verif-sub">Informe o novo valor para <strong>{{ campoProtegidoLabel() }}</strong>.</p>
 
                           <div class="cw-verif-channels">
-                            <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()" (click)="solicitarOtp('EMAIL')">
+                            <label class="cw-verif-form">
+                              <span>Novo valor para {{ campoProtegidoLabel() }}</span>
+                              <input type="text" [(ngModel)]="valorProtegidoEdit"
+                                [placeholder]="campoProtegidoLabel()" />
+                            </label>
+                            <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()"
+                              (click)="solicitarOtp()">
                               <span class="cw-ch-circle"><mat-icon>mail_outline</mat-icon></span>
-                              <div>
-                                <strong>E-mail (Recomendado)</strong>
-                                <span>No e-mail {{ emailMascarado() }}</span>
-                              </div>
-                              <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
-                            </button>
-
-                            <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()" (click)="solicitarOtp('SMS')">
-                              <span class="cw-ch-circle"><mat-icon>sms</mat-icon></span>
-                              <div>
-                                <strong>SMS</strong>
-                                <span>No celular terminado em {{ ultimos4Telefone() }}</span>
-                              </div>
-                              <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
-                            </button>
-
-                            <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()" (click)="solicitarOtp('WHATSAPP')">
-                              <span class="cw-ch-circle"><mat-icon>chat</mat-icon></span>
-                              <div>
-                                <strong>WhatsApp</strong>
-                                <span>No celular terminado em {{ ultimos4Telefone() }}</span>
-                              </div>
-                              <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
-                            </button>
-
-                            <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()" (click)="solicitarOtp('LIGACAO')">
-                              <span class="cw-ch-circle"><mat-icon>call</mat-icon></span>
-                              <div>
-                                <strong>Ligação telefônica</strong>
-                                <span>No celular terminado em {{ ultimos4Telefone() }}</span>
-                              </div>
-                              <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                              Enviar código por e-mail
                             </button>
                           </div>
 
                           <p class="cw-verif-note">
-                            O código é processado de forma assíncrona via <strong>RabbitMQ</strong> e entregue no seu e-mail cadastrado.
+                            Para confirmar um novo e-mail, o código é enviado ao endereço informado. Nas outras alterações, o código vai para o e-mail da conta.
                           </p>
                         } @else {
                           <h2>Confirme o código e atualize</h2>
                           <p class="cw-verif-sub">
-                            Enviamos um código de 6 dígitos via RabbitMQ para <strong>{{ destinoMascaradoOtp() }}</strong> (canal {{ canalEscolhidoOtp() }}).
+                            O código de 6 dígitos foi solicitado para <strong>{{ destinoMascaradoOtp() }}</strong>.
                           </p>
 
                           <form class="cw-verif-form" (ngSubmit)="confirmarCampoProtegido()">
@@ -321,23 +298,12 @@ type AbaConta =
                               />
                             </label>
 
-                            <label>
-                              <span>Novo valor para {{ campoProtegidoLabel() }}</span>
-                              <input
-                                type="text"
-                                name="novoValorProt"
-                                [(ngModel)]="valorProtegidoEdit"
-                                [placeholder]="campoProtegidoLabel()"
-                                required
-                              />
-                            </label>
-
                             @if (erroModal()) {
                               <p class="cw-modal-err">{{ erroModal() }}</p>
                             }
 
                             <div class="cw-verif-actions">
-                              <button type="button" class="cw-btn-sec" (click)="etapaVerif.set('escolher-canal')">Escolher outro canal</button>
+                              <button type="button" class="cw-btn-sec" (click)="etapaVerif.set('escolher-canal')">Alterar valor</button>
                               <button type="submit" class="cw-btn-pri" [disabled]="enviandoOtp()">
                                 {{ enviandoOtp() ? 'Validando...' : 'Validar e salvar' }}
                               </button>
@@ -399,7 +365,7 @@ type AbaConta =
                 }
 
                 <div class="cw-list-stack">
-                  @for (end of consumer.enderecos(); track end.id) {
+                  @for (end of enderecos.itens(); track end.id) {
                     <article class="cw-item-box">
                       <div>
                         <strong>{{ end.apelido }} @if (end.padrao) { <span class="cw-tag">Padrão</span> }</strong>
@@ -407,7 +373,7 @@ type AbaConta =
                       </div>
                       <div class="cw-row-btns">
                         @if (!end.padrao) {
-                          <button type="button" class="cw-link" (click)="consumer.definirEnderecoPadrao(end.id)">Tornar padrão</button>
+                          <button type="button" class="cw-link" (click)="definirPadrao(end.id)">Tornar padrão</button>
                         }
                         <button type="button" class="cw-link" (click)="editarEndereco(end)">Editar</button>
                         <button type="button" class="cw-link danger" (click)="excluirEndereco(end)">Excluir</button>
@@ -1072,6 +1038,7 @@ type AbaConta =
 export class StoreAccountComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  readonly enderecos = inject(EnderecosLojaService);
   private readonly auth = inject(AuthService);
   private readonly perfilService = inject(PerfilService);
   readonly consumer = inject(StoreConsumerService);
@@ -1105,7 +1072,6 @@ export class StoreAccountComponent implements OnInit {
   readonly campoProtegidoAtual = signal<'nomeCompleto' | 'cpf' | 'emailComunicacao' | 'telefone'>('nomeCompleto');
   readonly campoProtegidoLabel = signal('');
   readonly destinoMascaradoOtp = signal('');
-  readonly canalEscolhidoOtp = signal('');
   readonly enviandoOtp = signal(false);
   readonly erroModal = signal('');
   codigoOtpDigitado = '';
@@ -1133,6 +1099,7 @@ export class StoreAccountComponent implements OnInit {
   prefCom = { ...this.consumer.preferenciasComunicacao() };
 
   ngOnInit(): void {
+    void this.enderecos.carregar().catch(() => this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'));
     this.consumer.carregarCatalogo().subscribe();
     const u = this.auth.usuarioAtual();
     this.nomePerfil = u?.nome || 'Cliente ColdWheels';
@@ -1167,11 +1134,6 @@ export class StoreAccountComponent implements OnInit {
     return `${local.slice(0, 2)}***@${dom}`;
   }
 
-  ultimos4Telefone(): string {
-    const digits = (this.perfil().telefone || '').replace(/\D/g, '');
-    return digits.length >= 4 ? digits.slice(-4) : '0000';
-  }
-
   abrirVerificacaoProtegida(
     campo: 'nomeCompleto' | 'cpf' | 'emailComunicacao' | 'telefone',
     label: string
@@ -1190,14 +1152,13 @@ export class StoreAccountComponent implements OnInit {
     this.erroModal.set('');
   }
 
-  solicitarOtp(canal: 'EMAIL' | 'SMS' | 'WHATSAPP' | 'LIGACAO'): void {
+  solicitarOtp(): void {
     this.enviandoOtp.set(true);
     this.erroModal.set('');
-    this.perfilService.solicitarVerificacao(this.campoProtegidoAtual(), canal).subscribe({
+    this.perfilService.solicitarVerificacao(this.campoProtegidoAtual(), 'EMAIL', this.valorProtegidoEdit.trim()).subscribe({
       next: (res) => {
         this.enviandoOtp.set(false);
         this.destinoMascaradoOtp.set(res.destinoMascarado);
-        this.canalEscolhidoOtp.set(res.canal);
         this.etapaVerif.set('inserir-codigo');
         this.ui.mostrarToast(res.mensagem, 'sucesso');
       },
@@ -1302,10 +1263,17 @@ export class StoreAccountComponent implements OnInit {
     this.editandoEndereco.set(true);
   }
 
-  salvarEndereco(): void {
-    this.consumer.salvarEndereco(this.endForm, this.endEditId() ?? undefined);
-    this.editandoEndereco.set(false);
-    this.ui.mostrarToast('Endereço salvo!', 'sucesso');
+  async salvarEndereco(): Promise<void> {
+    try {
+      await this.enderecos.salvar(this.endForm, this.endEditId() ?? undefined);
+      this.editandoEndereco.set(false);
+      this.ui.mostrarToast('Endereço salvo!', 'sucesso');
+    } catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); }
+  }
+
+  async definirPadrao(id: string): Promise<void> {
+    try { await this.enderecos.definirPadrao(id); }
+    catch { this.ui.mostrarToast('Falha ao alterar o endereço padrão.', 'erro'); }
   }
 
   async excluirEndereco(end: EnderecoCliente): Promise<void> {
@@ -1316,7 +1284,8 @@ export class StoreAccountComponent implements OnInit {
       perigoso: true
     });
     if (ok) {
-      this.consumer.removerEndereco(end.id);
+      try { await this.enderecos.remover(end.id); }
+      catch { this.ui.mostrarToast('Falha ao excluir endereço.', 'erro'); return; }
       this.ui.mostrarToast('Endereço removido.', 'info');
     }
   }

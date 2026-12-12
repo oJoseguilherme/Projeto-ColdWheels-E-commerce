@@ -4,8 +4,8 @@ import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.jboss.logging.Logger;
 
 import io.quarkus.mailer.Mail;
-import io.quarkus.mailer.Mailer;
-import io.smallrye.common.annotation.Blocking;
+import io.quarkus.mailer.reactive.ReactiveMailer;
+import io.smallrye.mutiny.Uni;
 import io.vertx.core.json.JsonObject;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,12 +16,10 @@ public class VerificacaoConsumer {
     private static final Logger LOG = Logger.getLogger(VerificacaoConsumer.class);
 
     @Inject
-    Mailer mailer;
+    ReactiveMailer mailer;
 
     @Incoming("verificacao-in")
-    @Blocking
-    public void consumirCodigo(String rawPayload) {
-        JsonObject payload = new JsonObject(rawPayload);
+    public Uni<Void> consumirCodigo(JsonObject payload) {
         String destinoEmail = payload.getString("destinoEmail");
         String canal = payload.getString("canal", "EMAIL");
         String finalidade = payload.getString("finalidade", "VERIFICACAO");
@@ -61,13 +59,10 @@ public class VerificacaoConsumer {
             </html>
             """.formatted(escaparHtml(nomeUsuario), tituloAcao, escaparHtml(canal), codigo, expiraMinutos);
 
-        try {
-            mailer.send(Mail.withHtml(destinoEmail, assunto, html));
-            LOG.infof("[RabbitMQ Consumer] E-mail OTP enviado com sucesso para %s (finalidade=%s, canal=%s)",
-                    destinoEmail, finalidade, canal);
-        } catch (Exception e) {
-            LOG.errorf(e, "[RabbitMQ Consumer] Falha ao enviar e-mail OTP para %s", destinoEmail);
-        }
+        return mailer.send(Mail.withHtml(destinoEmail, assunto, html))
+                .invoke(() -> LOG.debugf("Código enviado (finalidade=%s)", finalidade))
+                .onFailure().invoke(e -> LOG.warnf("Falha no envio do código (finalidade=%s, causa=%s)",
+                        finalidade, e.getClass().getSimpleName()));
     }
 
     private String descreverFinalidade(String finalidade) {

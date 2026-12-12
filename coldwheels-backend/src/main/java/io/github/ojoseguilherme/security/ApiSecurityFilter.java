@@ -13,7 +13,10 @@ public class ApiSecurityFilter implements ContainerResponseFilter {
 
     @Override
     public void filter(ContainerRequestContext request, ContainerResponseContext response) {
-        if (request.getUriInfo().getPath().replaceFirst("^/", "").startsWith("auth/")) {
+        String caminho = request.getUriInfo().getPath().replaceFirst("^/", "");
+        if (caminho.startsWith("auth/") || caminho.startsWith("perfil/")
+                || caminho.startsWith("minha-conta/") || caminho.equals("pedidos/meus")
+                || caminho.startsWith("pedidos/meus/")) {
             response.getHeaders().putSingle(HttpHeaders.CACHE_CONTROL.toString(), "no-store");
         }
     }

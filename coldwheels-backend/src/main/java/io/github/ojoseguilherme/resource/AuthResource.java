@@ -52,13 +52,13 @@ public class AuthResource {
             boolean cadastroCompleto) {}
 
     public record LoginRequest(
-            @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") String email,
+            @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") @Size(max = 160) String email,
             @NotBlank(message = "Informe a senha.") String senha,
             String codigo2fa) {}
 
     public record RegistroRequest(
-            @NotBlank(message = "Informe seu nome.") String nome,
-            @NotBlank(message = "Informe seu e-mail.") @Email(message = "E-mail inválido.") String email,
+            @NotBlank(message = "Informe seu nome.") @Size(max = 120) String nome,
+            @NotBlank(message = "Informe seu e-mail.") @Email(message = "E-mail inválido.") @Size(max = 160) String email,
             @NotBlank(message = "Informe uma senha.")
             @Size(min = 8, message = "A senha deve ter pelo menos 8 caracteres.")
             @Pattern(
@@ -106,9 +106,7 @@ public class AuthResource {
                 if (tokens.refreshToken() != null && !tokens.refreshToken().isBlank()) {
                     try { keycloak.encerrarSessao(tokens.refreshToken()); } catch (Exception ignored) {}
                 }
-                String emailDestino = (perfil != null && perfil.emailComunicacao != null && !perfil.emailComunicacao.isBlank())
-                        ? perfil.emailComunicacao
-                        : emailNorm;
+                String emailDestino = sessao.email().isBlank() ? emailNorm : sessao.email();
                 verificacaoService.gerarEEnviarCodigo(
                         emailNorm,
                         emailDestino,
@@ -123,7 +121,12 @@ public class AuthResource {
                                 "Enviamos um código de 6 dígitos para o seu e-mail."))
                         .build();
             }
-            verificacaoService.validarCodigo(emailNorm, "LOGIN_2FA", req.codigo2fa());
+            try {
+                verificacaoService.validarCodigo(emailNorm, "LOGIN_2FA", req.codigo2fa());
+            } catch (jakarta.ws.rs.WebApplicationException e) {
+                keycloak.encerrarSessao(tokens.refreshToken());
+                throw e;
+            }
         }
 
         return Response.ok(new AuthResponse(

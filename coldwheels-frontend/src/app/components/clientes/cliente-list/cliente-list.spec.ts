@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ClienteList } from './cliente-list';
 
@@ -12,13 +13,20 @@ describe('ClienteList', () => {
       imports: [ClienteList],
       providers: [
         provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([])
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ClienteList);
     component = fixture.componentInstance;
-    await fixture.whenStable();
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/clientes').flush([{
+      id: 1, nome: 'Cliente de teste', email: 'cliente@example.org', municipio: 'Palmas',
+      uf: 'TO', dataCadastro: '2026-12-01'
+    }]);
+    http.verify();
   });
 
   it('should create', () => {
@@ -26,6 +34,6 @@ describe('ClienteList', () => {
   });
 
   it('deve carregar a base de clientes', () => {
-    expect(component.clientes().length).toBeGreaterThan(0);
+    expect(component.clientes().map(cliente => cliente.nome)).toEqual(['Cliente de teste']);
   });
 });

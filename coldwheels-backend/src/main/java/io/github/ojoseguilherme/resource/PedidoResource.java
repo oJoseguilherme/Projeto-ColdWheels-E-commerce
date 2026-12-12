@@ -1,10 +1,12 @@
 package io.github.ojoseguilherme.resource;
 
+import jakarta.validation.constraints.NotNull;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import io.github.ojoseguilherme.dto.PedidoRequestDTO;
+import io.github.ojoseguilherme.dto.CheckoutRequestDTO;
 import io.github.ojoseguilherme.dto.StatusPedidoRequestDTO;
 import io.github.ojoseguilherme.service.PedidoService;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -61,7 +63,7 @@ public class PedidoResource {
     @Path("/meus")
     @RolesAllowed({ "CLIENTE", "ADMIN" })
     @Operation(summary = "Cria um pedido real no banco vinculado ao usuário autenticado")
-    public Response criarMeuPedido(@Valid PedidoRequestDTO dto) {
+    public Response criarMeuPedido(@Valid @NotNull CheckoutRequestDTO dto) {
         String subject = jwt != null ? jwt.getSubject() : null;
         String nome = jwt != null ? jwt.<String>getClaim("name") : null;
         String email = jwt != null ? jwt.<String>getClaim("email") : null;

@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, of } from 'rxjs';
 
+import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
 import { CartService } from '../../../services/cart.service';
 import { Pedido, PedidoService } from '../../../services/pedido.service';
@@ -18,11 +19,11 @@ import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
 
 type EtapaCheckout = 1 | 2 | 3 | 4;
-type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
 
 @Component({
   selector: 'app-store-checkout',
   standalone: true,
+  providers: [EnderecosLojaService],
   imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent],
   template: `
     <div class="cw-page">
@@ -30,7 +31,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
 
       <main class="cw-container">
         <!-- Stepper visual -->
-        @if (!processando() && !resultado()) {
+        @if (!processando() && !pedidoCriado()) {
           <ol class="cw-stepper" aria-label="Etapas do checkout">
             <li [class.active]="etapa() === 1" [class.done]="etapa() > 1" (click)="irEtapa(1)">
               <span>1</span> Identificação
@@ -50,66 +51,18 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
         @if (processando()) {
           <section class="cw-result-card">
             <div class="cw-spinner"></div>
-            <h1>Processando seu pagamento...</h1>
-            <p>Estamos validando os dados com a instituição financeira de forma segura. Aguarde um instante.</p>
+            <h1>Registrando seu pedido...</h1>
+            <p>Conferindo preços e disponibilidade dos produtos.</p>
           </section>
-        } @else if (resultado(); as res) {
-          <!-- Telas de Resultado de Pagamento -->
-          <section class="cw-result-card" [class]="'res-' + res">
-            <div class="cw-res-icon">
-              <mat-icon>
-                @switch (res) {
-                  @case ('confirmado') { check_circle }
-                  @case ('pendente') { schedule }
-                  @case ('recusado') { cancel }
-                  @case ('expirado') { timer_off }
-                }
-              </mat-icon>
-            </div>
-
-            @switch (res) {
-              @case ('confirmado') {
-                <h1>Pedido confirmado com sucesso!</h1>
-                <p>Obrigado por comprar na ColdWheels! Seu pedido <strong>{{ pedidoCriado()?.numeroPedido }}</strong> já foi registrado no sistema e está pronto para envio.</p>
-              }
-              @case ('pendente') {
-                <h1>Pagamento pendente</h1>
-                <p>Seu pedido <strong>{{ pedidoCriado()?.numeroPedido }}</strong> foi reservado! Conclua o pagamento via {{ formaPagamento() === 'PIX' ? 'Pix' : 'Boleto' }} para liberar o envio.</p>
-                @if (formaPagamento() === 'PIX') {
-                  <div class="cw-pix-box">
-                    <strong>Código Pix Copia e Cola</strong>
-                    <code>00020126580014BR.GOV.BCB.PIX0136coldwheels-pagamentos-oficial5204000053039865802BR</code>
-                    <button type="button" class="cw-btn-sec" (click)="copiarCodigo('Pix')">Copiar código Pix</button>
-                  </div>
-                } @else {
-                  <div class="cw-pix-box">
-                    <strong>Linha digitável do Boleto</strong>
-                    <code>34191.79001 01043.510047 91020.150008 4 98760000014990</code>
-                    <button type="button" class="cw-btn-sec" (click)="copiarCodigo('Boleto')">Copiar código de barras</button>
-                  </div>
-                }
-              }
-              @case ('recusado') {
-                <h1>Pagamento recusado</h1>
-                <p>Não foi possível aprovar o pagamento pela operadora. Você pode tentar novamente com outro método ou outro cartão.</p>
-              }
-              @case ('expirado') {
-                <h1>Tempo de pagamento expirado</h1>
-                <p>O prazo do código Pix/Boleto expirou antes da confirmação. Gere uma nova cobrança para concluir seu pedido.</p>
-              }
-            }
-
+        } @else if (pedidoCriado(); as ped) {
+          <section class="cw-result-card res-pendente">
+            <div class="cw-res-icon"><mat-icon>schedule</mat-icon></div>
+            <h1>Pedido reservado</h1>
+            <p>Pedido <strong>{{ ped.numeroPedido }}</strong> registrado por {{ formatar(ped.quantiaTotal) }}. O pagamento aguarda confirmação.</p>
             <div class="cw-res-actions">
-              @if (res === 'recusado' || res === 'expirado' || res === 'pendente') {
-                <button type="button" class="cw-btn-pri" (click)="novaTentativaPagamento()">
-                  Tentar pagamento novamente
-                </button>
-              }
-              <a routerLink="/" class="cw-btn-pri">Voltar para a tela inicial</a>
-              @if (pedidoCriado(); as ped) {
-                <a routerLink="/meus-pedidos" class="cw-btn-sec">Ver meus pedidos</a>
-                <a [routerLink]="['/rastrear', ped.id]" class="cw-btn-sec">Acompanhar entrega ao vivo</a>
-              }
+              <a [routerLink]="['/rastrear', ped.id]" class="cw-btn-pri">Acompanhar entrega</a>
+              <a routerLink="/meus-pedidos" class="cw-btn-sec">Ver meus pedidos</a>
+              <a routerLink="/" class="cw-btn-sec">Voltar para a loja</a>
             </div>
           </section>
         } @else if (cart.itens().length === 0) {
@@ -129,7 +82,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                     <span class="cw-step-badge">1</span>
                     <div>
                       <h2>Identificação do comprador</h2>
-                      <p class="cw-step-sub">Preencha todos os dados para emissão da nota fiscal e acompanhamento do pedido.</p>
+                      <p class="cw-step-sub">Confira os dados da sua conta para continuar.</p>
                     </div>
                   </div>
                   <span class="cw-secure-pill">
@@ -149,7 +102,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                       <input
                         id="ck-nome"
                         type="text"
-                        [(ngModel)]="nomeComprador"
+                        [value]="nomeComprador" readonly
                         placeholder="Seu nome completo"
                         autocomplete="name"
                         required
@@ -174,7 +127,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                       <input
                         id="ck-email"
                         type="email"
-                        [(ngModel)]="emailComprador"
+                        [value]="emailComprador" readonly
                         placeholder="voce@exemplo.com"
                         autocomplete="email"
                         required
@@ -188,60 +141,6 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                     }
                   </div>
 
-                  <div class="cw-field">
-                    <label for="ck-cpf">CPF <span class="cw-req">*</span></label>
-                    <div
-                      class="cw-input-wrap"
-                      [class.is-error]="tentouAvancarEtapa1() && erroCpf()"
-                      [class.is-valid]="!erroCpf() && cpfComprador.trim().length > 0"
-                    >
-                      <mat-icon class="cw-field-icon">badge</mat-icon>
-                      <input
-                        id="ck-cpf"
-                        type="text"
-                        inputmode="numeric"
-                        maxlength="14"
-                        [ngModel]="cpfComprador"
-                        (ngModelChange)="onCpfInput($event)"
-                        placeholder="000.000.000-00"
-                        required
-                      />
-                      @if (!erroCpf() && cpfComprador.trim().length > 0) {
-                        <mat-icon class="cw-valid-icon">check_circle</mat-icon>
-                      }
-                    </div>
-                    @if (tentouAvancarEtapa1() && erroCpf()) {
-                      <span class="cw-field-err">{{ erroCpf() }}</span>
-                    }
-                  </div>
-
-                  <div class="cw-field">
-                    <label for="ck-tel">Telefone / WhatsApp <span class="cw-req">*</span></label>
-                    <div
-                      class="cw-input-wrap"
-                      [class.is-error]="tentouAvancarEtapa1() && erroTelefone()"
-                      [class.is-valid]="!erroTelefone() && telefoneComprador.trim().length > 0"
-                    >
-                      <mat-icon class="cw-field-icon">phone_iphone</mat-icon>
-                      <input
-                        id="ck-tel"
-                        type="tel"
-                        inputmode="numeric"
-                        maxlength="15"
-                        [ngModel]="telefoneComprador"
-                        (ngModelChange)="onTelefoneInput($event)"
-                        placeholder="(63) 99999-9999"
-                        autocomplete="tel"
-                        required
-                      />
-                      @if (!erroTelefone() && telefoneComprador.trim().length > 0) {
-                        <mat-icon class="cw-valid-icon">check_circle</mat-icon>
-                      }
-                    </div>
-                    @if (tentouAvancarEtapa1() && erroTelefone()) {
-                      <span class="cw-field-err">{{ erroTelefone() }}</span>
-                    }
-                  </div>
                 </div>
 
                 <div class="cw-step-footer cw-step-footer-border">
@@ -293,7 +192,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                   </form>
                 } @else {
                   <div class="cw-addr-list">
-                    @for (end of consumer.enderecos(); track end.id) {
+                    @for (end of enderecos.itens(); track end.id) {
                       <div class="cw-addr-card" [class.active]="enderecoSelecionadoId() === end.id" (click)="selecionarEndereco(end)">
                         <input type="radio" name="addr" [checked]="enderecoSelecionadoId() === end.id" />
                         <div class="cw-addr-body">
@@ -336,7 +235,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                 <h2>3. Forma de pagamento</h2>
                 <div class="cw-pay-tabs">
                   <button type="button" [class.active]="formaPagamento() === 'PIX'" (click)="formaPagamento.set('PIX')">
-                    <mat-icon>pix</mat-icon> Pix (Aprovação imediata)
+                    <mat-icon>pix</mat-icon> Pix
                   </button>
                   <button type="button" [class.active]="formaPagamento() === 'CARTAO'" (click)="formaPagamento.set('CARTAO')">
                     <mat-icon>credit_card</mat-icon> Cartão de crédito
@@ -346,47 +245,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                   </button>
                 </div>
 
-                @if (formaPagamento() === 'PIX') {
-                  <div class="cw-pay-detail">
-                    <h3>Pagamento instantâneo via Pix</h3>
-                    <p>Ao confirmar o pedido, exibiremos o QR Code e o código Copia e Cola válido por 30 minutos. Liberação imediata para envio!</p>
-                  </div>
-                } @else if (formaPagamento() === 'CARTAO') {
-                  <div class="cw-pay-detail">
-                    <h3>Cartão de crédito (Simulação segura — dados não armazenados)</h3>
-                    <div class="cw-form-grid">
-                      <label><span>Nome impresso no cartão</span><input type="text" [(ngModel)]="cartaoTitular" placeholder="COMO NO CARTÃO" autocomplete="off" /></label>
-                      <label><span>Número do cartão (fictício)</span><input type="text" [(ngModel)]="cartaoNumero" placeholder="0000 0000 0000 0000" maxlength="19" autocomplete="off" /></label>
-                      <label><span>Validade</span><input type="text" [(ngModel)]="cartaoValidade" placeholder="MM/AA" maxlength="5" autocomplete="off" /></label>
-                      <label><span>CVV</span><input type="password" [(ngModel)]="cartaoCvv" placeholder="•••" maxlength="4" autocomplete="off" /></label>
-                      <label>
-                        <span>Parcelamento</span>
-                        <select [(ngModel)]="parcelas">
-                          @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-                            <option [ngValue]="n">{{ n }}x de {{ formatar(total() / n) }} sem juros</option>
-                          }
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                } @else {
-                  <div class="cw-pay-detail">
-                    <h3>Boleto bancário</h3>
-                    <p>O boleto tem vencimento em 2 dias úteis e compensação bancária em até 1 dia útil após o pagamento.</p>
-                  </div>
-                }
-
-                <div class="cw-sim-box">
-                  <label>
-                    <span>Cenário de simulação do pagamento (para demonstração):</span>
-                    <select [ngModel]="cenarioSimulado()" (ngModelChange)="cenarioSimulado.set($event)">
-                      <option value="confirmado">Pagamento aprovado (padrão)</option>
-                      <option value="pendente">Pagamento pendente</option>
-                      <option value="recusado">Pagamento recusado</option>
-                      <option value="expirado">Pagamento expirado</option>
-                    </select>
-                  </label>
-                </div>
+                <p>O pedido ficará reservado até a confirmação do pagamento.</p>
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" (click)="etapa.set(2)">Voltar</button>
@@ -411,14 +270,14 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
                   <div class="cw-rev-box">
                     <h4>Pagamento</h4>
                     <p>
-                      {{ formaPagamento() === 'PIX' ? 'Pix à vista' : formaPagamento() === 'BOLETO' ? 'Boleto bancário' : 'Cartão de crédito em ' + parcelas + 'x sem juros' }}
+                      {{ formaPagamento() === 'PIX' ? 'Pix à vista' : formaPagamento() === 'BOLETO' ? 'Boleto bancário' : 'Cartão de crédito' }}
                     </p>
                   </div>
                 </div>
 
                 <div class="cw-step-footer">
-                  <button type="button" class="cw-btn-sec" (click)="etapa.set(3)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Confirmar e pagar {{ formatar(total()) }}</button>
+                  <button type="button" class="cw-btn-sec" [disabled]="!entregaSelecionada()" (click)="etapa.set(3)">Voltar</button>
+                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Confirmar pedido de {{ formatar(total()) }}</button>
                 </div>
               }
             </section>
@@ -725,6 +584,7 @@ type ResultadoPagamento = 'confirmado' | 'pendente' | 'recusado' | 'expirado';
   `]
 })
 export class StoreCheckoutComponent implements OnInit {
+  readonly enderecos = inject(EnderecosLojaService);
   private readonly auth = inject(AuthService);
   readonly cart = inject(CartService);
   private readonly pedidoService = inject(PedidoService);
@@ -735,15 +595,12 @@ export class StoreCheckoutComponent implements OnInit {
 
   readonly etapa = signal<EtapaCheckout>(1);
   readonly processando = signal(false);
-  readonly resultado = signal<ResultadoPagamento | null>(null);
   readonly pedidoCriado = signal<Pedido | null>(null);
 
   readonly tentouAvancarEtapa1 = signal(false);
 
   nomeComprador = '';
   emailComprador = '';
-  cpfComprador = '';
-  telefoneComprador = '';
 
   readonly enderecoSelecionadoId = signal('');
   readonly formEnderecoAberto = signal(false);
@@ -754,39 +611,36 @@ export class StoreCheckoutComponent implements OnInit {
   readonly entregaSelecionada = signal<OpcaoFrete | null>(null);
 
   readonly formaPagamento = signal<'PIX' | 'CARTAO' | 'BOLETO'>('PIX');
-  readonly cenarioSimulado = signal<ResultadoPagamento>('confirmado');
-  cartaoTitular = '';
-  cartaoNumero = '';
-  cartaoValidade = '';
-  cartaoCvv = '';
-  parcelas = 1;
+
 
   readonly enderecoAtual = computed(() =>
-    this.consumer.enderecos().find((e) => e.id === this.enderecoSelecionadoId()) ?? this.consumer.enderecos()[0]
+    this.enderecos.itens().find((e) => e.id === this.enderecoSelecionadoId()) ?? this.enderecos.itens()[0]
   );
 
   readonly desconto = computed(() => {
     const c = this.consumer.cupomAtivo();
-    return c?.percentual ? Number(((this.cart.subtotal() * c.percentual) / 100).toFixed(2)) : 0;
+    return c?.percentual ? Math.round(Math.round(this.cart.subtotal() * 100) * c.percentual / 100) / 100 : 0;
   });
 
-  readonly valorFrete = computed(() => this.entregaSelecionada()?.valor ?? 0);
+  readonly valorFrete = computed(() => this.consumer.cupomAtivo()?.freteGratis ? 0 : this.entregaSelecionada()?.valor ?? 0);
 
   readonly total = computed(() =>
     Math.max(0, this.cart.subtotal() - this.desconto() + this.valorFrete())
   );
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
+    try { await this.enderecos.carregar(); }
+    catch { this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'); }
     const user = this.auth.usuarioAtual();
     if (user) {
       this.nomeComprador = user.nome || '';
       this.emailComprador = user.email || '';
     }
-    const padrao = this.consumer.enderecos().find((e) => e.padrao) ?? this.consumer.enderecos()[0];
+    const padrao = this.enderecos.itens().find((e) => e.padrao) ?? this.enderecos.itens()[0];
     if (padrao) {
       this.selecionarEndereco(padrao);
     } else {
-      const ops = this.consumer.simularFrete('', this.cart.subtotal());
+      const ops = this.consumer.simularFrete('');
       this.opcoesEntrega.set(ops);
       this.entregaSelecionada.set(ops[0]);
       this.endForm = this.novoEndVazio();
@@ -799,38 +653,9 @@ export class StoreCheckoutComponent implements OnInit {
     if (n <= this.etapa()) this.etapa.set(n);
   }
 
-  onCpfInput(valor: string): void {
-    const digits = (valor || '').replace(/\D/g, '').slice(0, 11);
-    let fmt = digits;
-    if (digits.length > 9) {
-      fmt = `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
-    } else if (digits.length > 6) {
-      fmt = `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-    } else if (digits.length > 3) {
-      fmt = `${digits.slice(0, 3)}.${digits.slice(3)}`;
-    }
-    this.cpfComprador = fmt;
-  }
-
-  onTelefoneInput(valor: string): void {
-    const digits = (valor || '').replace(/\D/g, '').slice(0, 11);
-    let fmt = digits;
-    if (digits.length > 10) {
-      fmt = `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-    } else if (digits.length > 6) {
-      fmt = `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-    } else if (digits.length > 2) {
-      fmt = `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-    } else if (digits.length > 0) {
-      fmt = `(${digits}`;
-    }
-    this.telefoneComprador = fmt;
-  }
-
   erroNome(): string {
     const n = this.nomeComprador.trim();
     if (!n) return 'Informe seu nome completo.';
-    if (n.length < 3 || !n.includes(' ')) return 'Informe nome e sobrenome.';
     return '';
   }
 
@@ -841,32 +666,8 @@ export class StoreCheckoutComponent implements OnInit {
     return '';
   }
 
-  erroCpf(): string {
-    const digits = this.cpfComprador.replace(/\D/g, '');
-    if (!digits) return 'Informe seu CPF.';
-    if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return 'Informe um CPF válido com 11 dígitos.';
-    let soma = 0;
-    for (let i = 0; i < 9; i++) soma += Number(digits[i]) * (10 - i);
-    let d1 = (soma * 10) % 11;
-    if (d1 === 10) d1 = 0;
-    if (d1 !== Number(digits[9])) return 'CPF inválido. Verifique os números digitados.';
-    soma = 0;
-    for (let i = 0; i < 10; i++) soma += Number(digits[i]) * (11 - i);
-    let d2 = (soma * 10) % 11;
-    if (d2 === 10) d2 = 0;
-    if (d2 !== Number(digits[10])) return 'CPF inválido. Verifique os números digitados.';
-    return '';
-  }
-
-  erroTelefone(): string {
-    const digits = this.telefoneComprador.replace(/\D/g, '');
-    if (!digits) return 'Informe seu telefone ou WhatsApp.';
-    if (digits.length < 10 || digits.length > 11) return 'Informe um número com DDD válido.';
-    return '';
-  }
-
   identificacaoCompleta(): boolean {
-    return !this.erroNome() && !this.erroEmail() && !this.erroCpf() && !this.erroTelefone();
+    return !this.erroNome() && !this.erroEmail();
   }
 
   avancarParaEntrega(): void {
@@ -875,7 +676,7 @@ export class StoreCheckoutComponent implements OnInit {
       this.ui.mostrarToast('Complete todos os dados de identificação corretamente para continuar.', 'aviso');
       return;
     }
-    if (this.consumer.enderecos().length === 0) {
+    if (this.enderecos.itens().length === 0) {
       this.endForm.destinatario = this.endForm.destinatario || this.nomeComprador;
       this.formEnderecoAberto.set(true);
     }
@@ -892,7 +693,7 @@ export class StoreCheckoutComponent implements OnInit {
 
   selecionarEndereco(end: EnderecoCliente): void {
     this.enderecoSelecionadoId.set(end.id);
-    const ops = this.consumer.simularFrete(end.cep, this.cart.subtotal());
+    const ops = this.consumer.simularFrete(end.cep);
     this.opcoesEntrega.set(ops);
     this.entregaSelecionada.set(ops[0]);
   }
@@ -923,31 +724,24 @@ export class StoreCheckoutComponent implements OnInit {
     });
   }
 
-  salvarEnderecoForm(): void {
-    if (
-      !this.endForm.cep.trim() ||
-      !this.endForm.logradouro.trim() ||
-      !this.endForm.numero.trim() ||
-      !this.endForm.bairro.trim() ||
-      !this.endForm.cidade.trim() ||
-      !this.endForm.uf.trim()
-    ) {
-      this.ui.mostrarToast('Preencha os campos obrigatórios do endereço (CEP, logradouro, número, bairro, cidade e UF).', 'aviso');
-      return;
-    }
-    if (!this.endForm.apelido.trim()) {
-      this.endForm.apelido = 'Principal';
-    }
-    if (!this.endForm.destinatario.trim()) {
-      this.endForm.destinatario = this.nomeComprador || 'Destinatário';
-    }
-    const salvo = this.consumer.salvarEndereco(this.endForm, this.enderecoEditandoId() ?? undefined);
+  async salvarEnderecoForm(): Promise<void> {
+    this.endForm.apelido = this.endForm.apelido.trim() || 'Principal';
+    this.endForm.destinatario = this.endForm.destinatario.trim() || this.nomeComprador;
+    let salvo: EnderecoCliente;
+    try { salvo = await this.enderecos.salvar(this.endForm, this.enderecoEditandoId() ?? undefined); }
+    catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); return; }
     this.selecionarEndereco(salvo);
     this.formEnderecoAberto.set(false);
     this.ui.mostrarToast('Endereço salvo com sucesso!', 'sucesso');
   }
 
+  // getRandomValues também funciona no acesso HTTP da rede local.
+  private readonly tentativa = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join('')
+    .replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
+
   confirmarPedido(): void {
+    if (this.processando() || !this.entregaSelecionada() || this.formEnderecoAberto()) return;
     if (!this.auth.autenticado()) {
       this.auth.exigirLogin('Faça login para finalizar seu pedido na ColdWheels.');
       return;
@@ -960,29 +754,20 @@ export class StoreCheckoutComponent implements OnInit {
       return;
     }
 
-    // Limpa campos sensíveis imediatamente da memória (nunca persiste cartão/CVV)
-    this.cartaoNumero = '';
-    this.cartaoCvv = '';
-
-    const cenario = this.cenarioSimulado();
-    if (cenario === 'recusado' || cenario === 'expirado') {
-      this.processando.set(true);
-      setTimeout(() => {
-        this.processando.set(false);
-        this.resultado.set(cenario);
-      }, 700);
-      return;
-    }
 
     this.processando.set(true);
     this.pedidoService
       .criarMeuPedido({
-        status: cenario === 'confirmado' ? 'PAGO' : 'PENDENTE',
+        tentativa: this.tentativa,
+        enderecoId: end.id,
+        pagamento: this.formaPagamento(),
+        modalidade: this.entregaSelecionada()!.id,
+        cupom: this.consumer.cupomAtivo()?.codigo,
+        totalEsperado: Number(this.total().toFixed(2)),
         itens: this.cart.itens().map((i) => ({
           tipoProduto: i.tipo,
           idProduto: i.id,
-          quantidade: i.quantidade,
-          precoUnitario: i.preco
+          quantidade: i.quantidade
         }))
       })
       .subscribe({
@@ -991,7 +776,6 @@ export class StoreCheckoutComponent implements OnInit {
           this.cart.limpar();
           this.consumer.removerCupom();
           this.processando.set(false);
-          this.resultado.set(cenario);
           this.ui.mostrarToast(`Pedido ${pedidoReal.numeroPedido} registrado no sistema!`, 'sucesso');
         },
         error: (err) => {
@@ -1002,15 +786,6 @@ export class StoreCheckoutComponent implements OnInit {
           );
         }
       });
-  }
-
-  novaTentativaPagamento(): void {
-    this.resultado.set(null);
-    this.etapa.set(3);
-  }
-
-  copiarCodigo(tipo: string): void {
-    this.ui.mostrarToast(`Código ${tipo} copiado para a área de transferência!`, 'sucesso');
   }
 
   formatar(v: number): string {

@@ -75,6 +75,18 @@ export class AuthService {
   readonly modalAberto = this._modalAberto.asReadonly();
   readonly mensagemModal = this._mensagemModal.asReadonly();
 
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', event => {
+        if (event.storageArea !== localStorage || (event.key !== STORAGE_KEY && event.key !== null)) return;
+        const atual = this.carregarSessaoLocal();
+        const trocouConta = atual.subject !== this.sessao().subject;
+        this.sessao.set(atual);
+        if (trocouConta) void this.router.navigateByUrl('/');
+      });
+    }
+  }
+
   getAccessToken(): string | null {
     return this.lerStorage()?.accessToken ?? null;
   }
@@ -232,9 +244,13 @@ export class AuthService {
     this.refreshEmAndamento$ = this.http
       .post<AuthResponse>(API + '/auth/refresh', { refreshToken })
       .pipe(
-        tap((res) => this.aplicarAutenticacao(res)),
+        map(res => {
+          if (this.getRefreshToken() !== refreshToken) return null;
+          this.aplicarAutenticacao(res);
+          return res;
+        }),
         catchError(() => {
-          this.limparSessaoLocal();
+          if (this.getRefreshToken() === refreshToken) this.limparSessaoLocal();
           return of(null);
         }),
         finalize(() => {

@@ -39,9 +39,9 @@ if ($rustfs) {
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao iniciar o RustFS existente.' }
     }
     if ($projeto -and $projeto -ne '<no value>') {
-        & docker compose --project-name $projeto up -d keycloak
+        & docker compose --project-name $projeto up -d keycloak rabbitmq mailpit
     } else {
-        & docker compose up -d keycloak
+        & docker compose up -d keycloak rabbitmq mailpit
     }
 } else {
     & docker compose up -d

@@ -35,16 +35,14 @@ export const sessaoInterceptor: HttpInterceptorFn = (req, next) => {
 
       if (!ehAuthPublico) {
         if (error.status === 401) {
-          const jaRetentou = req.headers.has('X-ColdWheels-Retry');
-          if (!jaRetentou && auth.getRefreshToken()) {
+          if (auth.getRefreshToken()) {
             return auth.renovarSessao().pipe(
               switchMap((res) => {
                 if (res?.accessToken) {
                   const retryReq = req.clone({
                     setHeaders: {
                       ...headers,
-                      Authorization: `Bearer ${res.accessToken}`,
-                      'X-ColdWheels-Retry': '1'
+                      Authorization: `Bearer ${res.accessToken}`
                     }
                   });
                   return next(retryReq);
