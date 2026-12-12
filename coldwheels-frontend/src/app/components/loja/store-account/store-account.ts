@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -5,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
+import { PerfilService, PerfilUsuarioDto } from '../../../services/perfil.service';
 import {
   CartaoSalvoSimulado,
   EnderecoCliente,
@@ -14,6 +16,7 @@ import {
 import { StoreUiService } from '../../../services/store-ui.service';
 import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
+import { TiltCardComponent } from '../shared/tilt-card/tilt-card';
 
 type AbaConta =
   | 'visao-geral'
@@ -29,7 +32,7 @@ type AbaConta =
   selector: 'app-store-account',
   standalone: true,
   providers: [EnderecosLojaService],
-  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent],
+  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, TiltCardComponent],
   template: `
     <div class="cw-page">
       <app-store-header (abrirCarrinho)="irCarrinho()" (navegarSecao)="onNav($event)" />
@@ -54,20 +57,17 @@ type AbaConta =
 
             <nav class="cw-acc-nav" aria-label="Menu da conta">
               <a routerLink="/minha-conta" [class.active]="aba() === 'visao-geral'"><mat-icon>dashboard</mat-icon> Visão geral</a>
-              <a routerLink="/minha-conta/dados" [class.active]="aba() === 'dados'"><mat-icon>person</mat-icon> Dados pessoais & senha</a>
+              <a routerLink="/minha-conta/dados" [class.active]="aba() === 'dados'"><mat-icon>person</mat-icon> Dados pessoais</a>
               <a routerLink="/minha-conta/enderecos" [class.active]="aba() === 'enderecos'"><mat-icon>location_on</mat-icon> Endereços</a>
-              <a routerLink="/minha-conta/pagamentos" [class.active]="aba() === 'pagamentos'"><mat-icon>credit_card</mat-icon> Formas de pagamento</a>
+              <a routerLink="/minha-conta/pagamentos" [class.active]="aba() === 'pagamentos'"><mat-icon>credit_card</mat-icon> Cartões</a>
               <a routerLink="/meus-pedidos"><mat-icon>local_shipping</mat-icon> Histórico de compras</a>
-              <a routerLink="/minha-conta/favoritos" [class.active]="aba() === 'favoritos'"><mat-icon>favorite</mat-icon> Favoritos</a>
               <a routerLink="/minha-conta/notificacoes" [class.active]="aba() === 'notificacoes'">
                 <mat-icon>notifications</mat-icon> Notificações
                 @if (consumer.totalNotificacoesNaoLidas() > 0) {
                   <span class="cw-badge">{{ consumer.totalNotificacoesNaoLidas() }}</span>
                 }
               </a>
-              <a routerLink="/minha-conta/preferencias" [class.active]="aba() === 'preferencias'"><mat-icon>tune</mat-icon> Comunicação</a>
               <a routerLink="/minha-conta/seguranca" [class.active]="aba() === 'seguranca'"><mat-icon>security</mat-icon> Privacidade e segurança</a>
-              <a routerLink="/pos-venda"><mat-icon>support_agent</mat-icon> Trocas e pós-venda</a>
             </nav>
           </aside>
 
@@ -116,27 +116,226 @@ type AbaConta =
               }
 
               @case ('dados') {
-                <h1>Dados pessoais e alteração de senha</h1>
-                <form class="cw-form-box" (ngSubmit)="salvarPerfil()">
-                  <h3>Editar perfil</h3>
-                  <div class="cw-form-grid">
-                    <label><span>Nome completo</span><input type="text" name="nome" [(ngModel)]="nomePerfil" required /></label>
-                    <label><span>E-mail</span><input type="email" name="email" [(ngModel)]="emailPerfil" required /></label>
-                    <label><span>CPF</span><input type="text" name="cpf" [(ngModel)]="cpfPerfil" placeholder="000.000.000-00" /></label>
-                    <label><span>Telefone</span><input type="tel" name="tel" [(ngModel)]="telefonePerfil" placeholder="(63) 99999-9999" /></label>
-                  </div>
-                  <button type="submit" class="cw-btn-pri">Salvar alterações</button>
-                </form>
+                <div class="cw-ml-profile-head">
+                  <h1>Informações do seu perfil</h1>
+                  <p class="cw-sub">Você pode adicionar, alterar ou corrigir suas informações pessoais e os dados da conta.</p>
+                </div>
 
-                <form class="cw-form-box" (ngSubmit)="alterarSenha()">
-                  <h3>Alteração de senha</h3>
-                  <div class="cw-form-grid">
-                    <label><span>Senha atual</span><input type="password" name="sAtual" [(ngModel)]="senhaAtual" autocomplete="current-password" required /></label>
-                    <label><span>Nova senha</span><input type="password" name="sNova" [(ngModel)]="senhaNova" autocomplete="new-password" minlength="6" required /></label>
-                    <label><span>Confirmar nova senha</span><input type="password" name="sConf" [(ngModel)]="senhaConfirma" autocomplete="new-password" minlength="6" required /></label>
+                <!-- Card 1: Informações pessoais -->
+                <section class="cw-ml-card">
+                  <header class="cw-ml-card-head">
+                    <h2>Informações pessoais</h2>
+                  </header>
+
+                  <div class="cw-ml-rows">
+                    <button type="button" class="cw-ml-row" (click)="abrirVerificacaoProtegida('nomeCompleto', 'Nome e sobrenome')">
+                      <mat-icon class="cw-ml-row-icon">badge</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().nomeCompleto || 'Adicionar nome completo' }}</strong>
+                        <span>Nome e sobrenome.</span>
+                      </div>
+                      @if (perfil().nomeVerificado) {
+                        <mat-icon class="cw-ml-verified" title="Verificado">check_circle</mat-icon>
+                      }
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+
+                    <button type="button" class="cw-ml-row" (click)="abrirVerificacaoProtegida('cpf', 'Número do CPF')">
+                      <mat-icon class="cw-ml-row-icon">credit_card</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().cpf || 'Adicionar CPF' }}</strong>
+                        <span>Número do CPF.</span>
+                      </div>
+                      @if (perfil().cpfVerificado) {
+                        <mat-icon class="cw-ml-verified" title="Verificado">check_circle</mat-icon>
+                      }
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+
+                    <button type="button" class="cw-ml-row" (click)="abrirEdicaoSimples('nomePreferencia', 'Nome de preferência')">
+                      <mat-icon class="cw-ml-row-icon">workspace_premium</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().nomePreferencia || 'Adicionar nome de preferência' }}</strong>
+                        <span>Nome de preferência.</span>
+                      </div>
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+
+                    <button type="button" class="cw-ml-row" (click)="abrirEdicaoSimples('enderecoFiscal', 'Endereço fiscal')">
+                      <mat-icon class="cw-ml-row-icon">location_on</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().enderecoFiscal || 'Adicionar endereço fiscal' }}</strong>
+                        <span>Endereço fiscal.</span>
+                      </div>
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
                   </div>
-                  <button type="submit" class="cw-btn-sec">Atualizar senha</button>
-                </form>
+                </section>
+
+                <!-- Card 2: Ocupação e atividade -->
+                <section class="cw-ml-card">
+                  <header class="cw-ml-card-head">
+                    <h2>Ocupação e atividade</h2>
+                  </header>
+
+                  <div class="cw-ml-rows">
+                    <button type="button" class="cw-ml-row" (click)="abrirEdicaoSimples('ocupacao', 'Ocupação principal')">
+                      <mat-icon class="cw-ml-row-icon">work_outline</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().ocupacao || 'Informar ocupação principal' }}</strong>
+                        <span>Ocupação principal.</span>
+                      </div>
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+                  </div>
+                </section>
+
+                <!-- Card 3: Dados da conta -->
+                <section class="cw-ml-card">
+                  <header class="cw-ml-card-head">
+                    <h2>Dados da conta</h2>
+                  </header>
+
+                  <div class="cw-ml-rows">
+                    <button type="button" class="cw-ml-row" (click)="abrirVerificacaoProtegida('emailComunicacao', 'E-mail de comunicação')">
+                      <mat-icon class="cw-ml-row-icon">mail_outline</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().emailComunicacao || 'Adicionar e-mail' }}</strong>
+                        <span>E-mail pelo qual você recebe as comunicações.</span>
+                      </div>
+                      @if (perfil().emailVerificado) {
+                        <mat-icon class="cw-ml-verified" title="Verificado">check_circle</mat-icon>
+                      }
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+
+                    <button type="button" class="cw-ml-row" (click)="abrirVerificacaoProtegida('telefone', 'Telefone de verificação')">
+                      <mat-icon class="cw-ml-row-icon">phone</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().telefone || 'Adicionar telefone' }}</strong>
+                        <span>Número pelo qual você recebe os códigos de verificação e as comunicações.</span>
+                      </div>
+                      @if (perfil().telefoneVerificado) {
+                        <mat-icon class="cw-ml-verified" title="Verificado">check_circle</mat-icon>
+                      }
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+
+                    <button type="button" class="cw-ml-row" (click)="abrirEdicaoSimples('nomeUsuario', 'Nome de usuário')">
+                      <mat-icon class="cw-ml-row-icon">person_outline</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>{{ perfil().nomeUsuario || 'Definir nome de usuário' }}</strong>
+                        <span>Nome de usuário.</span>
+                      </div>
+                      <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
+                    </button>
+
+                    <div class="cw-ml-row cw-ml-row-static">
+                      <mat-icon class="cw-ml-row-icon">verified_user</mat-icon>
+                      <div class="cw-ml-row-text">
+                        <strong>Verificação em dois fatores (2FA)</strong>
+                        <span>Exige código de 6 dígitos enviado por e-mail via RabbitMQ ao entrar com e-mail e senha.</span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        class="cw-ml-switch"
+                        [checked]="perfil().twoFactorAtivo"
+                        (change)="alternar2FA($any($event.target).checked)"
+                        aria-label="Ativar ou desativar verificação em dois fatores"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                <!-- MODAL DE VALIDAÇÃO ESTILO MERCADO LIVRE (RabbitMQ OTP) -->
+                @if (modalVerifAberto()) {
+                  <div class="cw-verif-backdrop" (click)="fecharModalVerif()">
+                    <div class="cw-verif-shell" (click)="$event.stopPropagation()">
+                      <div class="cw-verif-topbar">
+                        <span class="cw-verif-brand">COLDWHEELS SEGURANÇA</span>
+                        <button type="button" class="cw-verif-close" (click)="fecharModalVerif()" aria-label="Fechar">×</button>
+                      </div>
+
+                      <div class="cw-verif-card">
+                        @if (etapaVerif() === 'escolher-canal') {
+                          <h2>Valide que esta é a sua conta</h2>
+                          <p class="cw-verif-sub">Informe o novo valor para <strong>{{ campoProtegidoLabel() }}</strong>.</p>
+
+                          <div class="cw-verif-channels">
+                            <label class="cw-verif-form">
+                              <span>Novo valor para {{ campoProtegidoLabel() }}</span>
+                              <input type="text" [(ngModel)]="valorProtegidoEdit"
+                                [placeholder]="campoProtegidoLabel()" />
+                            </label>
+                            <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()"
+                              (click)="solicitarOtp()">
+                              <span class="cw-ch-circle"><mat-icon>mail_outline</mat-icon></span>
+                              Enviar código por e-mail
+                            </button>
+                          </div>
+
+                          <p class="cw-verif-note">
+                            Para confirmar um novo e-mail, o código é enviado ao endereço informado. Nas outras alterações, o código vai para o e-mail da conta.
+                          </p>
+                        } @else {
+                          <h2>Confirme o código e atualize</h2>
+                          <p class="cw-verif-sub">
+                            O código de 6 dígitos foi solicitado para <strong>{{ destinoMascaradoOtp() }}</strong>.
+                          </p>
+
+                          <form class="cw-verif-form" (ngSubmit)="confirmarCampoProtegido()">
+                            <label>
+                              <span>Código de verificação (6 dígitos)</span>
+                              <input
+                                type="text"
+                                name="otpCode"
+                                inputmode="numeric"
+                                maxlength="6"
+                                [(ngModel)]="codigoOtpDigitado"
+                                placeholder="000000"
+                                class="cw-otp-input"
+                                required
+                              />
+                            </label>
+
+                            @if (erroModal()) {
+                              <p class="cw-modal-err">{{ erroModal() }}</p>
+                            }
+
+                            <div class="cw-verif-actions">
+                              <button type="button" class="cw-btn-sec" (click)="etapaVerif.set('escolher-canal')">Alterar valor</button>
+                              <button type="submit" class="cw-btn-pri" [disabled]="enviandoOtp()">
+                                {{ enviandoOtp() ? 'Validando...' : 'Validar e salvar' }}
+                              </button>
+                            </div>
+                          </form>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- MODAL DE EDIÇÃO DIRETA (Campos não-sensíveis) -->
+                @if (modalSimplesAberto()) {
+                  <div class="cw-verif-backdrop" (click)="modalSimplesAberto.set(false)">
+                    <div class="cw-simple-modal" (click)="$event.stopPropagation()">
+                      <header class="cw-simple-head">
+                        <h3>Editar {{ campoSimplesLabel() }}</h3>
+                        <button type="button" class="cw-verif-close-dark" (click)="modalSimplesAberto.set(false)">×</button>
+                      </header>
+                      <form class="cw-verif-form" (ngSubmit)="salvarCampoSimples()">
+                        <label>
+                          <span>{{ campoSimplesLabel() }}</span>
+                          <input type="text" name="valSimples" [(ngModel)]="valorSimplesEdit" [placeholder]="campoSimplesLabel()" required />
+                        </label>
+                        <div class="cw-verif-actions">
+                          <button type="button" class="cw-btn-sec" (click)="modalSimplesAberto.set(false)">Cancelar</button>
+                          <button type="submit" class="cw-btn-pri">Salvar</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                }
               }
 
               @case ('enderecos') {
@@ -185,25 +384,61 @@ type AbaConta =
               }
 
               @case ('pagamentos') {
-                <h1>Formas de pagamento salvas</h1>
-                <p class="cw-sub">Armazenamos apenas apelido e os 4 últimos dígitos (simulação segura — nenhum dado sensível de cartão é salvo).</p>
-
-                <div class="cw-list-stack">
-                  @for (c of consumer.cartoes(); track c.id) {
-                    <article class="cw-item-box">
-                      <div>
-                        <strong>{{ c.bandeira }} •••• {{ c.ultimosDigitos }}</strong>
-                        <p>{{ c.titular }} · Validade {{ c.validade }}</p>
-                      </div>
-                      <button type="button" class="cw-link danger" (click)="removerCartao(c)">Remover</button>
-                    </article>
-                  } @empty {
-                    <p class="cw-sub">Nenhum cartão cadastrado.</p>
-                  }
+                <div class="cw-ml-profile-head">
+                  <h1>Cartões</h1>
+                  <p class="cw-sub">Passe o mouse sobre seus cartões para visualizar o efeito 3D. Armazenamos apenas os 4 últimos dígitos (simulação segura).</p>
                 </div>
 
+                @if (consumer.cartoes().length > 0) {
+                  <div class="cw-cards-showcase-grid">
+                    @for (c of consumer.cartoes(); track c.id) {
+                      <div class="cw-card-tile">
+                        <app-tilt-card [tiltLimit]="15" [scale]="1.05" [perspective]="1200" effect="evade" [spotlight]="true">
+                          <article class="cw-cc-visual" [class]="'cw-cc-' + c.bandeira.toLowerCase()">
+                            <div class="cw-cc-top">
+                              <div class="cw-cc-chip" aria-hidden="true">
+                                <span></span><span></span><span></span><span></span>
+                              </div>
+                              <div class="cw-cc-brand-wrap">
+                                <span class="cw-cc-contactless" aria-hidden="true">
+                                  <mat-icon>contactless</mat-icon>
+                                </span>
+                                <span class="cw-cc-brand">{{ c.bandeira }}</span>
+                              </div>
+                            </div>
+
+                            <div class="cw-cc-number">
+                              •••• &nbsp;•••• &nbsp;•••• &nbsp;<strong>{{ c.ultimosDigitos }}</strong>
+                            </div>
+
+                            <div class="cw-cc-bottom">
+                              <div class="cw-cc-meta">
+                                <small>TITULAR</small>
+                                <strong>{{ c.titular }}</strong>
+                              </div>
+                              <div class="cw-cc-meta cw-cc-meta-right">
+                                <small>VALIDADE</small>
+                                <strong>{{ c.validade }}</strong>
+                              </div>
+                            </div>
+                          </article>
+                        </app-tilt-card>
+
+                        <div class="cw-card-tile-foot">
+                          <span>{{ c.bandeira }} terminado em {{ c.ultimosDigitos }}</span>
+                          <button type="button" class="cw-link danger" (click)="removerCartao(c)">Excluir cartão</button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="cw-ml-card" style="padding:28px;text-align:center;">
+                    <p class="cw-sub" style="margin:0;">Nenhum cartão cadastrado ainda. Adicione um cartão abaixo.</p>
+                  </div>
+                }
+
                 <form class="cw-form-box" (ngSubmit)="adicionarCartao()">
-                  <h3>Adicionar cartão (simulação)</h3>
+                  <h3>Adicionar novo cartão</h3>
                   <div class="cw-form-grid">
                     <label>
                       <span>Bandeira</span>
@@ -216,7 +451,7 @@ type AbaConta =
                     </label>
                     <label><span>Últimos 4 dígitos</span><input type="text" name="ult" [(ngModel)]="novoCartao.ultimosDigitos" maxlength="4" placeholder="1234" required /></label>
                     <label><span>Titular</span><input type="text" name="tit" [(ngModel)]="novoCartao.titular" placeholder="NOME IMPRESSO" required /></label>
-                    <label><span>Validade</span><input type="text" name="val" [(ngModel)]="novoCartao.validade" placeholder="12/2029" required /></label>
+                    <label><span>Validade</span><input type="text" name="val" [(ngModel)]="novoCartao.validade" placeholder="MM/AAAA" required /></label>
                   </div>
                   <button type="submit" class="cw-btn-pri">Salvar cartão</button>
                 </form>
@@ -390,6 +625,408 @@ type AbaConta =
     .cw-btn-danger { background: #dc2626; color: #fff; }
     .cw-link { border: none; background: transparent; color: #0284c7; font-weight: 700; font-size: 0.84rem; cursor: pointer; text-decoration: none; }
     .cw-link.danger { color: #dc2626; }
+
+    /* Cards de perfil estilo Mercado Livre */
+    .cw-ml-profile-head { margin-bottom: 18px; }
+    .cw-ml-profile-head h1 { margin: 0 0 6px; font-size: 1.65rem; font-weight: 700; color: #0f172a; }
+    .cw-ml-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .cw-ml-card-head {
+      padding: 18px 24px 14px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .cw-ml-card-head h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .cw-ml-rows {
+      display: flex;
+      flex-direction: column;
+    }
+    .cw-ml-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 24px;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      background: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    .cw-ml-row:last-child { border-bottom: none; }
+    .cw-ml-row:hover { background: #f8fafc; }
+    .cw-ml-row-static { cursor: default; }
+    .cw-ml-row-static:hover { background: #ffffff; }
+    .cw-ml-row-icon {
+      color: #475569;
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .cw-ml-row-text {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .cw-ml-row-text strong {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: #0f172a;
+      word-break: break-word;
+    }
+    .cw-ml-row-text span {
+      font-size: 0.84rem;
+      color: #64748b;
+    }
+    .cw-ml-verified {
+      color: #00a650;
+      font-size: 21px;
+      width: 21px;
+      height: 21px;
+      flex-shrink: 0;
+    }
+    .cw-ml-chevron {
+      color: #94a3b8;
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .cw-ml-switch {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.18s ease;
+    }
+    .cw-ml-switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.18s ease;
+    }
+    .cw-ml-switch:checked { background: #0284c7; }
+    .cw-ml-switch:checked::after { transform: translateX(18px); }
+
+    /* Modal de Verificação estilo Mercado Livre */
+    .cw-verif-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1300;
+      background: rgba(15, 23, 42, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .cw-verif-shell {
+      width: 100%;
+      max-width: 500px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #f1f5f9;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35);
+    }
+    .cw-verif-topbar {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #ffffff;
+    }
+    .cw-verif-brand {
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+    }
+    .cw-verif-close, .cw-verif-close-dark {
+      border: none;
+      background: transparent;
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .cw-verif-close { color: #ffffff; }
+    .cw-verif-close-dark { color: #64748b; }
+    .cw-verif-card {
+      background: #ffffff;
+      padding: 28px 28px 26px;
+    }
+    .cw-verif-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.32rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .cw-verif-sub {
+      margin: 0 0 22px;
+      font-size: 0.9rem;
+      color: #475569;
+      line-height: 1.45;
+    }
+    .cw-verif-channels {
+      display: flex;
+      flex-direction: column;
+    }
+    .cw-verif-channel {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 15px 6px;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    .cw-verif-channel:last-child { border-bottom: none; }
+    .cw-verif-channel:hover { background: #f8fafc; }
+    .cw-verif-channel:disabled { opacity: 0.6; cursor: wait; }
+    .cw-ch-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      color: #0284c7;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .cw-verif-channel div {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cw-verif-channel strong { font-size: 0.95rem; color: #0f172a; }
+    .cw-verif-channel span { font-size: 0.84rem; color: #64748b; }
+    .cw-verif-note {
+      margin: 18px 0 0;
+      font-size: 0.78rem;
+      color: #64748b;
+      text-align: center;
+    }
+    .cw-verif-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cw-verif-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .cw-verif-form input {
+      padding: 11px 13px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .cw-verif-form input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: #0284c7;
+    }
+    .cw-otp-input {
+      text-align: center;
+      font-size: 1.45rem !important;
+      letter-spacing: 0.42em;
+      font-weight: 800;
+    }
+    .cw-modal-err {
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #dc2626;
+    }
+    .cw-verif-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .cw-simple-modal {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35);
+    }
+    .cw-simple-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .cw-simple-head h3 { margin: 0; font-size: 1.15rem; }
+
+    /* Cartões 3D com TiltCard */
+    .cw-cards-showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 24px;
+      margin-bottom: 26px;
+    }
+    .cw-card-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cw-cc-visual {
+      width: 100%;
+      aspect-ratio: 1.586 / 1;
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-sizing: border-box;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.45);
+      user-select: none;
+    }
+    .cw-cc-visual::before {
+      content: '';
+      position: absolute;
+      inset: -40% -20% auto auto;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
+      pointer-events: none;
+    }
+    .cw-cc-mastercard {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 52%, #334155 100%);
+    }
+    .cw-cc-visa {
+      background: linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #0c4a6e 100%);
+    }
+    .cw-cc-elo {
+      background: linear-gradient(135deg, #18181b 0%, #27272a 60%, #713f12 100%);
+    }
+    .cw-cc-amex {
+      background: linear-gradient(135deg, #334155 0%, #64748b 50%, #1e293b 100%);
+    }
+    .cw-cc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cw-cc-chip {
+      width: 44px;
+      height: 32px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #fef08a 0%, #eab308 55%, #ca8a04 100%);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      padding: 5px;
+      box-sizing: border-box;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+    }
+    .cw-cc-chip span {
+      border: 1px solid rgba(113, 63, 18, 0.35);
+      border-radius: 2px;
+    }
+    .cw-cc-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cw-cc-contactless mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      opacity: 0.78;
+    }
+    .cw-cc-brand {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .cw-cc-number {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.18rem;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.92);
+    }
+    .cw-cc-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .cw-cc-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .cw-cc-meta-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .cw-cc-meta small {
+      font-size: 0.64rem;
+      letter-spacing: 0.12em;
+      opacity: 0.72;
+    }
+    .cw-cc-meta strong {
+      font-size: 0.86rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cw-card-tile-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 0.82rem;
+      color: #64748b;
+    }
     @media (max-width: 900px) {
       .cw-acc-layout { grid-template-columns: 1fr; }
       .cw-acc-sidebar { position: static; }
@@ -403,6 +1040,7 @@ export class StoreAccountComponent implements OnInit {
   private readonly router = inject(Router);
   readonly enderecos = inject(EnderecosLojaService);
   private readonly auth = inject(AuthService);
+  private readonly perfilService = inject(PerfilService);
   readonly consumer = inject(StoreConsumerService);
   private readonly ui = inject(StoreUiService);
 
@@ -412,10 +1050,40 @@ export class StoreAccountComponent implements OnInit {
   readonly endEditId = signal<string | null>(null);
   readonly exclusaoSolicitada = signal(false);
 
+  readonly perfil = signal<PerfilUsuarioDto>({
+    nomeCompleto: '',
+    cpf: '',
+    nomePreferencia: '',
+    enderecoFiscal: '',
+    ocupacao: '',
+    emailComunicacao: '',
+    telefone: '',
+    nomeUsuario: '',
+    nomeVerificado: false,
+    cpfVerificado: false,
+    emailVerificado: true,
+    telefoneVerificado: false,
+    twoFactorAtivo: true
+  });
+
+  // Estado dos modais de edição/verificação OTP
+  readonly modalVerifAberto = signal(false);
+  readonly etapaVerif = signal<'escolher-canal' | 'inserir-codigo'>('escolher-canal');
+  readonly campoProtegidoAtual = signal<'nomeCompleto' | 'cpf' | 'emailComunicacao' | 'telefone'>('nomeCompleto');
+  readonly campoProtegidoLabel = signal('');
+  readonly destinoMascaradoOtp = signal('');
+  readonly enviandoOtp = signal(false);
+  readonly erroModal = signal('');
+  codigoOtpDigitado = '';
+  valorProtegidoEdit = '';
+
+  readonly modalSimplesAberto = signal(false);
+  readonly campoSimplesAtual = signal<'nomePreferencia' | 'enderecoFiscal' | 'ocupacao' | 'nomeUsuario'>('nomePreferencia');
+  readonly campoSimplesLabel = signal('');
+  valorSimplesEdit = '';
+
   nomePerfil = '';
   emailPerfil = '';
-  cpfPerfil = '123.456.789-00';
-  telefonePerfil = '(63) 99999-0000';
   senhaAtual = '';
   senhaNova = '';
   senhaConfirma = '';
@@ -437,13 +1105,137 @@ export class StoreAccountComponent implements OnInit {
     this.nomePerfil = u?.nome || 'Cliente ColdWheels';
     this.emailPerfil = u?.email || 'cliente@coldwheels.local';
 
+    if (this.auth.autenticado()) {
+      this.perfilService.carregarMeuPerfil().subscribe({
+        next: (p) => {
+          this.perfil.set(p);
+          if (p.nomeCompleto) this.nomePerfil = p.nomeCompleto;
+          if (p.emailComunicacao) this.emailPerfil = p.emailComunicacao;
+        },
+        error: () => {
+          this.perfil.update((cur) => ({
+            ...cur,
+            nomeCompleto: this.nomePerfil,
+            emailComunicacao: this.emailPerfil
+          }));
+        }
+      });
+    }
+
     this.route.data.subscribe((d) => {
       this.aba.set((d['abaConta'] as AbaConta) || 'visao-geral');
     });
   }
 
-  salvarPerfil(): void {
-    this.ui.mostrarToast('Dados pessoais atualizados com sucesso!', 'sucesso');
+  emailMascarado(): string {
+    const email = this.perfil().emailComunicacao || this.emailPerfil || '';
+    if (!email.includes('@')) return '***';
+    const [local, dom] = email.split('@');
+    return `${local.slice(0, 2)}***@${dom}`;
+  }
+
+  abrirVerificacaoProtegida(
+    campo: 'nomeCompleto' | 'cpf' | 'emailComunicacao' | 'telefone',
+    label: string
+  ): void {
+    this.campoProtegidoAtual.set(campo);
+    this.campoProtegidoLabel.set(label);
+    this.valorProtegidoEdit = this.perfil()[campo] || '';
+    this.codigoOtpDigitado = '';
+    this.erroModal.set('');
+    this.etapaVerif.set('escolher-canal');
+    this.modalVerifAberto.set(true);
+  }
+
+  fecharModalVerif(): void {
+    this.modalVerifAberto.set(false);
+    this.erroModal.set('');
+  }
+
+  solicitarOtp(): void {
+    this.enviandoOtp.set(true);
+    this.erroModal.set('');
+    this.perfilService.solicitarVerificacao(this.campoProtegidoAtual(), 'EMAIL', this.valorProtegidoEdit.trim()).subscribe({
+      next: (res) => {
+        this.enviandoOtp.set(false);
+        this.destinoMascaradoOtp.set(res.destinoMascarado);
+        this.etapaVerif.set('inserir-codigo');
+        this.ui.mostrarToast(res.mensagem, 'sucesso');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.enviandoOtp.set(false);
+        this.ui.mostrarToast(err.error?.erro || 'Não foi possível enviar o código de verificação.', 'erro');
+      }
+    });
+  }
+
+  confirmarCampoProtegido(): void {
+    const codigo = this.codigoOtpDigitado.replace(/\D/g, '');
+    if (codigo.length !== 6) {
+      this.erroModal.set('Informe o código de 6 dígitos enviado para o seu e-mail.');
+      return;
+    }
+    if (!this.valorProtegidoEdit.trim()) {
+      this.erroModal.set('Informe o novo valor antes de salvar.');
+      return;
+    }
+
+    this.enviandoOtp.set(true);
+    this.erroModal.set('');
+    this.perfilService
+      .atualizarCampoProtegido(this.campoProtegidoAtual(), this.valorProtegidoEdit.trim(), codigo)
+      .subscribe({
+        next: (p) => {
+          this.enviandoOtp.set(false);
+          this.perfil.set(p);
+          if (p.nomeCompleto) this.nomePerfil = p.nomeCompleto;
+          if (p.emailComunicacao) this.emailPerfil = p.emailComunicacao;
+          this.modalVerifAberto.set(false);
+          this.ui.mostrarToast(`${this.campoProtegidoLabel()} verificado e atualizado com sucesso!`, 'sucesso');
+        },
+        error: (err: HttpErrorResponse) => {
+          this.enviandoOtp.set(false);
+          this.erroModal.set(err.error?.erro || 'Código inválido ou expirado.');
+        }
+      });
+  }
+
+  abrirEdicaoSimples(
+    campo: 'nomePreferencia' | 'enderecoFiscal' | 'ocupacao' | 'nomeUsuario',
+    label: string
+  ): void {
+    this.campoSimplesAtual.set(campo);
+    this.campoSimplesLabel.set(label);
+    this.valorSimplesEdit = this.perfil()[campo] || '';
+    this.modalSimplesAberto.set(true);
+  }
+
+  salvarCampoSimples(): void {
+    this.perfilService
+      .atualizarCampoSimples(this.campoSimplesAtual(), this.valorSimplesEdit.trim())
+      .subscribe({
+        next: (p) => {
+          this.perfil.set(p);
+          this.modalSimplesAberto.set(false);
+          this.ui.mostrarToast(`${this.campoSimplesLabel()} atualizado!`, 'sucesso');
+        },
+        error: () => this.ui.mostrarToast('Não foi possível salvar a alteração.', 'erro')
+      });
+  }
+
+  alternar2FA(ativo: boolean): void {
+    this.perfilService.atualizarCampoSimples('twoFactorAtivo', undefined, ativo).subscribe({
+      next: (p) => {
+        this.perfil.set(p);
+        this.ui.mostrarToast(
+          ativo
+            ? 'Verificação em dois fatores (2FA) ativada para login!'
+            : 'Verificação em dois fatores (2FA) desativada no login.',
+          'info'
+        );
+      },
+      error: () => this.ui.mostrarToast('Não foi possível alterar a configuração de 2FA.', 'erro')
+    });
   }
 
   alterarSenha(): void {

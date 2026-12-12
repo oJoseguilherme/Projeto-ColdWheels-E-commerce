@@ -45,132 +45,217 @@ type ModoDescoberta =
       />
 
       <main class="cw-disc-container">
-        <!-- Breadcrumb -->
-        <nav class="cw-crumb" aria-label="Breadcrumb">
-          <a routerLink="/">Início</a>
-          <mat-icon>chevron_right</mat-icon>
-          @if (modo() === 'categoria' || modo() === 'subcategoria') {
-            <a routerLink="/loja/categorias">Categorias</a>
-            <mat-icon>chevron_right</mat-icon>
-          }
-          @if (modo() === 'subcategoria' && categoriaSlug()) {
-            <a [routerLink]="['/loja/categoria', categoriaSlug()]">{{ nomeCategoriaAtual() }}</a>
-            <mat-icon>chevron_right</mat-icon>
-          }
-          <span>{{ tituloPagina() }}</span>
-        </nav>
-
-        <!-- Cabeçalho da seção -->
-        <header class="cw-disc-head">
-          <div>
-            <h1>{{ tituloPagina() }}</h1>
-            <p>{{ subtituloPagina() }}</p>
-          </div>
-
-          <div class="cw-disc-controls">
-            <span class="cw-count">{{ filtrados().length }} resultado(s)</span>
-            <label class="cw-sort-label">
-              <span>Ordenar:</span>
-              <select [ngModel]="ordenacao()" (ngModelChange)="ordenacao.set($event); pagina.set(1)">
-                <option value="relevancia">Mais relevantes</option>
-                <option value="menor-preco">Menor preço</option>
-                <option value="maior-preco">Maior preço</option>
-                <option value="maior-desconto">Maior desconto</option>
-                <option value="mais-vendidos">Mais vendidos</option>
-                <option value="avaliacao">Melhor avaliados</option>
-              </select>
-            </label>
-          </div>
-        </header>
-
-        <!-- Pílulas de Coleções quando em /loja/colecoes -->
-        @if (modo() === 'colecoes' && colecoesDisponiveis().length > 0) {
-          <div class="cw-collection-chips">
-            <button
-              type="button"
-              [class.active]="colecaoAtiva() === ''"
-              (click)="colecaoAtiva.set(''); pagina.set(1)"
-            >
-              Todas as coleções
-            </button>
-            @for (col of colecoesDisponiveis(); track col) {
-              <button
-                type="button"
-                [class.active]="colecaoAtiva() === col"
-                (click)="colecaoAtiva.set(col); pagina.set(1)"
-              >
-                {{ col }}
-              </button>
+        <!-- Buscas relacionadas (estilo ML) -->
+        @if (modo() === 'busca') {
+          <div class="cw-related-searches">
+            <strong>Buscas relacionadas:</strong>
+            @for (term of buscasRelacionadas(); track term; let last = $last) {
+              <a [routerLink]="['/loja/busca']" [queryParams]="{ q: term }">{{ term }}</a>
+              @if (!last) { <span class="cw-dot">-</span> }
             }
           </div>
         }
 
         <div class="cw-disc-layout">
-          <!-- Sidebar de filtros -->
-          <aside class="cw-filters" aria-label="Filtros de produtos">
-            <div class="cw-filters-head">
-              <h2><mat-icon>tune</mat-icon> Filtros</h2>
-              @if (temFiltrosAtivos()) {
-                <button type="button" class="cw-clear-btn" (click)="limparFiltros()">Limpar</button>
+          <!-- Sidebar esquerda limpa estilo ML -->
+          <aside class="cw-filters-ml" aria-label="Filtros de produtos">
+            <nav class="cw-crumb" aria-label="Breadcrumb">
+              <a routerLink="/">Início</a>
+              <mat-icon>chevron_right</mat-icon>
+              @if (modo() === 'categoria' || modo() === 'subcategoria') {
+                <a routerLink="/loja/categorias">Categorias</a>
+                <mat-icon>chevron_right</mat-icon>
               }
+              @if (modo() === 'subcategoria' && categoriaSlug()) {
+                <a [routerLink]="['/loja/categoria', categoriaSlug()]">{{ nomeCategoriaAtual() }}</a>
+                <mat-icon>chevron_right</mat-icon>
+              }
+              <span>{{ modo() === 'busca' ? 'Busca' : tituloPagina() }}</span>
+            </nav>
+
+            <div class="cw-sidebar-title">
+              <h1>{{ modo() === 'busca' ? (termoBusca() || 'Todos os produtos') : tituloPagina() }}</h1>
+              <span class="cw-sidebar-count">{{ filtrados().length }} {{ filtrados().length === 1 ? 'resultado' : 'resultados' }}</span>
             </div>
 
-            <div class="cw-filter-group">
-              <label for="f-tipo">Tipo</label>
-              <select id="f-tipo" [ngModel]="filtroTipo()" (ngModelChange)="filtroTipo.set($event); pagina.set(1)">
-                <option value="">Todos</option>
-                <option value="CARRINHO">Miniaturas Die-Cast</option>
-                <option value="PISTA">Pistas & Loops</option>
-              </select>
+            @if (temFiltrosAtivos()) {
+              <button type="button" class="cw-clear-filters-pill" (click)="limparFiltros()">
+                Limpar filtros ×
+              </button>
+            }
+
+            <!-- Cards de Toggle Switch estilo ML -->
+            <div class="cw-toggle-cards">
+              <label class="cw-toggle-card">
+                <div class="cw-toggle-info">
+                  <span class="cw-full-label">
+                    <span class="cw-bolt">⚡</span><strong>FULL</strong> com frete grátis
+                  </span>
+                  <small>Em carrinhos a partir de R$ 249</small>
+                </div>
+                <input
+                  type="checkbox"
+                  class="cw-switch"
+                  [ngModel]="apenasFull()"
+                  (ngModelChange)="apenasFull.set($event); pagina.set(1)"
+                />
+              </label>
+
+              <label class="cw-toggle-card">
+                <div class="cw-toggle-info">
+                  <span class="cw-toggle-main">Frete grátis</span>
+                </div>
+                <input
+                  type="checkbox"
+                  class="cw-switch"
+                  [ngModel]="apenasFreteGratis()"
+                  (ngModelChange)="apenasFreteGratis.set($event); pagina.set(1)"
+                />
+              </label>
             </div>
 
-            <div class="cw-filter-group">
-              <label for="f-marca">Marca</label>
-              <select id="f-marca" [ngModel]="filtroMarca()" (ngModelChange)="filtroMarca.set($event); pagina.set(1)">
-                <option value="">Todas as marcas</option>
-                @for (m of marcasDisponiveis(); track m) {
-                  <option [value]="m">{{ m }}</option>
-                }
-              </select>
+            <!-- Filtros em lista limpa -->
+            <div class="cw-ml-filter-section">
+              <h3>Tipo</h3>
+              <ul>
+                <li>
+                  <button type="button" [class.active]="filtroTipo() === ''" (click)="filtroTipo.set(''); pagina.set(1)">
+                    Todos os produtos
+                  </button>
+                </li>
+                <li>
+                  <button type="button" [class.active]="filtroTipo() === 'CARRINHO'" (click)="filtroTipo.set('CARRINHO'); pagina.set(1)">
+                    Miniaturas Die-Cast
+                  </button>
+                </li>
+                <li>
+                  <button type="button" [class.active]="filtroTipo() === 'PISTA'" (click)="filtroTipo.set('PISTA'); pagina.set(1)">
+                    Pistas & Loops
+                  </button>
+                </li>
+              </ul>
             </div>
 
-            <div class="cw-filter-group">
-              <label for="f-preco">Preço máximo: R$ {{ filtroPrecoMax() }}</label>
-              <input
-                id="f-preco"
-                type="range"
-                min="50"
-                max="1000"
-                step="10"
-                [ngModel]="filtroPrecoMax()"
-                (ngModelChange)="filtroPrecoMax.set(+$event); pagina.set(1)"
-              />
+            @if (marcasDisponiveis().length > 0) {
+              <div class="cw-ml-filter-section">
+                <h3>Marca</h3>
+                <ul>
+                  @for (m of marcasDisponiveis(); track m) {
+                    <li>
+                      <button
+                        type="button"
+                        [class.active]="filtroMarca() === m"
+                        (click)="toggleMarca(m)"
+                      >
+                        {{ m }}
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+
+            <div class="cw-ml-filter-section">
+              <h3>Preço</h3>
+              <ul>
+                <li>
+                  <button type="button" [class.active]="faixaPreco() === 'ate50'" (click)="toggleFaixaPreco('ate50')">
+                    Até R$ 50
+                  </button>
+                </li>
+                <li>
+                  <button type="button" [class.active]="faixaPreco() === '50a150'" (click)="toggleFaixaPreco('50a150')">
+                    R$ 50 a R$ 150
+                  </button>
+                </li>
+                <li>
+                  <button type="button" [class.active]="faixaPreco() === 'mais150'" (click)="toggleFaixaPreco('mais150')">
+                    Mais de R$ 150
+                  </button>
+                </li>
+              </ul>
             </div>
 
-            <label class="cw-filter-check">
-              <input
-                type="checkbox"
-                [ngModel]="apenasEmEstoque()"
-                (ngModelChange)="apenasEmEstoque.set($event); pagina.set(1)"
-              />
-              <span>Apenas disponíveis em estoque</span>
-            </label>
-
-            <div class="cw-filter-shortcuts">
-              <h3>Acesso rápido</h3>
-              <a routerLink="/loja/ofertas">Ofertas 12/12</a>
-              <a routerLink="/loja/lancamentos">Lançamentos</a>
-              <a routerLink="/loja/mais-vendidos">Mais vendidos</a>
-              <a routerLink="/loja/favoritos">Meus favoritos</a>
-              <a routerLink="/loja/recentes">Vistos recentemente</a>
+            <div class="cw-ml-filter-section">
+              <label class="cw-filter-check">
+                <input
+                  type="checkbox"
+                  [ngModel]="apenasEmEstoque()"
+                  (ngModelChange)="apenasEmEstoque.set($event); pagina.set(1)"
+                />
+                <span>Apenas em estoque</span>
+              </label>
             </div>
           </aside>
 
-          <!-- Grade de resultados -->
+          <!-- Coluna direita: Banner oficial + Ordenação + Grade de resultados -->
           <section class="cw-disc-results">
+            <!-- Banner oficial ColdWheels (estilo ML) -->
+            @if (modo() === 'busca') {
+              <div class="cw-official-banner">
+                <div class="cw-banner-left">
+                  <div class="cw-banner-avatar">
+                    <img
+                      src="/api/arquivos/assets/coldwheels-sidebar-logo.webp"
+                      alt="ColdWheels Oficial"
+                    />
+                  </div>
+                  <div class="cw-banner-brand">
+                    <div class="cw-banner-brand-name">
+                      <strong>ColdWheels</strong>
+                      <mat-icon class="cw-verified-badge" aria-label="Loja Oficial">verified</mat-icon>
+                    </div>
+                    <span class="cw-banner-followers">+10 mil colecionadores · Loja Oficial</span>
+                    <a routerLink="/loja/catalogo" class="cw-banner-cta">Ir para a loja</a>
+                  </div>
+                </div>
+                <div class="cw-banner-right">
+                  <span class="cw-banner-kicker">COLEÇÃO GELO 2026</span>
+                  <h2>Miniaturas Die-Cast &amp; Pistas Oficiais</h2>
+                </div>
+              </div>
+            }
+
+            <!-- Pílulas de Coleções quando em /loja/colecoes -->
+            @if (modo() === 'colecoes' && colecoesDisponiveis().length > 0) {
+              <div class="cw-collection-chips">
+                <button
+                  type="button"
+                  [class.active]="colecaoAtiva() === ''"
+                  (click)="colecaoAtiva.set(''); pagina.set(1)"
+                >
+                  Todas as coleções
+                </button>
+                @for (col of colecoesDisponiveis(); track col) {
+                  <button
+                    type="button"
+                    [class.active]="colecaoAtiva() === col"
+                    (click)="colecaoAtiva.set(col); pagina.set(1)"
+                  >
+                    {{ col }}
+                  </button>
+                }
+              </div>
+            }
+
+            <!-- Barra de ordenação alinhada à direita -->
+            <div class="cw-sort-bar">
+              <label class="cw-sort-label-ml">
+                <span>Ordenar por</span>
+                <select [ngModel]="ordenacao()" (ngModelChange)="ordenacao.set($event); pagina.set(1)">
+                  <option value="relevancia">Mais relevantes</option>
+                  <option value="menor-preco">Menor preço</option>
+                  <option value="maior-preco">Maior preço</option>
+                  <option value="maior-desconto">Maior desconto</option>
+                  <option value="mais-vendidos">Mais vendidos</option>
+                  <option value="avaliacao">Melhor avaliados</option>
+                </select>
+              </label>
+            </div>
+
             @if (consumer.carregandoCatalogo()) {
               <div class="cw-grid">
-                @for (s of [1, 2, 3, 4, 5, 6]; track s) {
+                @for (s of [1, 2, 3, 4, 5, 6, 7, 8]; track s) {
                   <div class="cw-skel-card"></div>
                 }
               </div>
@@ -191,7 +276,7 @@ type ModoDescoberta =
                 </h2>
                 <p>
                   @if (modo() === 'busca') {
-                    Verifique a ortografia, tente palavras mais genéricas como "Porsche", "Ferrari" ou "Loop", ou explore o catálogo completo.
+                    Verifique a ortografia, tente palavras mais genéricas como "Porsche", "Ferrari" ou "Pista", ou explore o catálogo completo.
                   } @else {
                     Explore nossas miniaturas colecionáveis, pistas e ofertas 12/12!
                   }
@@ -232,49 +317,316 @@ type ModoDescoberta =
     </div>
   `,
   styles: [`
-    .cw-disc-page { min-height: 100vh; background: #f4f7fa; color: #0f172a; }
-    .cw-disc-container { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; }
-    .cw-crumb { display: flex; align-items: center; gap: 6px; font-size: 0.84rem; color: #64748b; margin-bottom: 14px; flex-wrap: wrap; }
-    .cw-crumb a { color: #0284c7; text-decoration: none; font-weight: 600; }
-    .cw-crumb mat-icon { font-size: 16px; width: 16px; height: 16px; }
-    .cw-disc-head {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px 24px;
-      margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    .cw-disc-page { min-height: 100vh; background: #ebebeb; color: #0f172a; }
+    .cw-disc-container { max-width: 1280px; margin: 0 auto; padding: 14px 18px 48px; }
+
+    /* Barra de buscas relacionadas */
+    .cw-related-searches {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      color: #475569;
+      margin-bottom: 18px;
+      padding: 4px 0;
     }
-    .cw-disc-head h1 { margin: 0 0 4px; font-size: 1.55rem; }
-    .cw-disc-head p { margin: 0; color: #64748b; font-size: 0.9rem; }
-    .cw-disc-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .cw-count { font-size: 0.85rem; font-weight: 600; color: #475569; }
-    .cw-sort-label { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #475569; }
-    .cw-sort-label select {
-      border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px;
-      background: #f8fafc; color: #0f172a; font-weight: 600;
+    .cw-related-searches strong { color: #1e293b; font-weight: 700; margin-right: 2px; }
+    .cw-related-searches a {
+      color: #475569;
+      text-decoration: none;
+      transition: color 0.14s ease;
     }
-    .cw-collection-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .cw-related-searches a:hover { color: #0284c7; text-decoration: underline; }
+    .cw-related-searches .cw-dot { color: #94a3b8; }
+
+    .cw-disc-layout { display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 24px; align-items: start; }
+
+    /* Sidebar estilo ML */
+    .cw-filters-ml {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .cw-crumb { display: flex; align-items: center; gap: 4px; font-size: 0.8rem; color: #64748b; flex-wrap: wrap; }
+    .cw-crumb a { color: #64748b; text-decoration: none; }
+    .cw-crumb a:hover { color: #0284c7; }
+    .cw-crumb mat-icon { font-size: 14px; width: 14px; height: 14px; }
+
+    .cw-sidebar-title h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #0f172a;
+      text-transform: capitalize;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+    .cw-sidebar-count {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.82rem;
+      color: #64748b;
+    }
+
+    .cw-clear-filters-pill {
+      align-self: flex-start;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0284c7;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Toggle cards estilo ML */
+    .cw-toggle-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cw-toggle-card {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .cw-toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cw-full-label {
+      font-size: 0.84rem;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .cw-full-label strong {
+      color: #00a650;
+      font-style: italic;
+      font-weight: 800;
+    }
+    .cw-bolt {
+      color: #00a650;
+      margin-right: 2px;
+    }
+    .cw-toggle-info small {
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+    .cw-toggle-main {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    /* Switch estilizado */
+    .cw-switch {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.18s ease;
+    }
+    .cw-switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.18s ease;
+    }
+    .cw-switch:checked {
+      background: #0284c7;
+    }
+    .cw-switch:checked::after {
+      transform: translateX(16px);
+    }
+
+    /* Seções de filtros em lista limpa */
+    .cw-ml-filter-section {
+      padding-top: 6px;
+    }
+    .cw-ml-filter-section h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .cw-ml-filter-section ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cw-ml-filter-section button {
+      border: none;
+      background: transparent;
+      padding: 2px 0;
+      font-size: 0.86rem;
+      color: #475569;
+      cursor: pointer;
+      text-align: left;
+      transition: color 0.14s ease;
+    }
+    .cw-ml-filter-section button:hover {
+      color: #0284c7;
+    }
+    .cw-ml-filter-section button.active {
+      color: #0284c7;
+      font-weight: 700;
+    }
+    .cw-filter-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    /* Banner oficial ColdWheels no topo dos resultados */
+    .cw-official-banner {
+      background: linear-gradient(110deg, #1e293b 0%, #334155 48%, #0c4a6e 100%);
+      border-radius: 10px;
+      padding: 20px 26px;
+      margin-bottom: 16px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    }
+    .cw-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .cw-banner-avatar {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #ffffff;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      flex-shrink: 0;
+    }
+    .cw-banner-avatar img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .cw-banner-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cw-banner-brand-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 1.15rem;
+    }
+    .cw-verified-badge {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      color: #38bdf8;
+    }
+    .cw-banner-followers {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    .cw-banner-cta {
+      margin-top: 4px;
+      align-self: flex-start;
+      padding: 6px 14px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .cw-banner-cta:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+    .cw-banner-right {
+      text-align: right;
+    }
+    .cw-banner-kicker {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #7dd3fc;
+      margin-bottom: 4px;
+    }
+    .cw-banner-right h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    /* Barra de ordenação */
+    .cw-sort-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .cw-sort-label-ml {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #334155;
+    }
+    .cw-sort-label-ml select {
+      border: none;
+      background: transparent;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      padding: 4px 6px;
+      outline: none;
+    }
+
+    .cw-collection-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .cw-collection-chips button {
       border: 1px solid #cbd5e1; background: #fff; color: #334155; padding: 8px 14px;
       border-radius: 999px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
     }
     .cw-collection-chips button.active { background: #0284c7; border-color: #0284c7; color: #fff; }
-    .cw-disc-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
-    .cw-filters {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px;
-      display: flex; flex-direction: column; gap: 16px; position: sticky; top: 88px;
-    }
-    .cw-filters-head { display: flex; align-items: center; justify-content: space-between; }
-    .cw-filters-head h2 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
-    .cw-clear-btn { border: none; background: transparent; color: #0284c7; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
-    .cw-filter-group { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; }
-    .cw-filter-group label { font-weight: 600; color: #334155; }
-    .cw-filter-group select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; background: #f8fafc; }
-    .cw-filter-check { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #334155; cursor: pointer; }
-    .cw-filter-shortcuts {
-      padding-top: 12px; border-top: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 7px;
-    }
-    .cw-filter-shortcuts h3 { margin: 0 0 4px; font-size: 0.82rem; text-transform: uppercase; color: #64748b; }
-    .cw-filter-shortcuts a { color: #0369a1; text-decoration: none; font-size: 0.85rem; font-weight: 600; }
-    .cw-filter-shortcuts a:hover { text-decoration: underline; }
-    .cw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+
+    .cw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
     .cw-skel-card { height: 340px; border-radius: 14px; background: #e2e8f0; }
     .cw-empty-box {
       background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 48px 24px;
@@ -319,14 +671,22 @@ export class StoreDiscoveryComponent implements OnInit, OnDestroy {
   readonly termoBusca = signal('');
   readonly filtroTipo = signal('');
   readonly filtroMarca = signal('');
-  readonly filtroPrecoMax = signal(1000);
+  readonly faixaPreco = signal<'' | 'ate50' | '50a150' | 'mais150'>('');
+  readonly apenasFull = signal(false);
+  readonly apenasFreteGratis = signal(false);
   readonly apenasEmEstoque = signal(false);
   readonly colecaoAtiva = signal('');
   readonly ordenacao = signal('relevancia');
   readonly pagina = signal(1);
-  readonly porPagina = 9;
+  readonly porPagina = 12;
 
   private sub?: Subscription;
+
+  readonly buscasRelacionadas = computed(() => {
+    const marcas = this.marcasDisponiveis().slice(0, 4);
+    const extras = ['pista', 'die-cast', 'esportivo', 'coleção'];
+    return Array.from(new Set([...marcas, ...extras])).slice(0, 7);
+  });
 
   readonly marcasDisponiveis = computed(() =>
     Array.from(new Set(this.consumer.produtos().map((p) => p.marca))).sort()
@@ -406,7 +766,11 @@ export class StoreDiscoveryComponent implements OnInit, OnDestroy {
       }
       if (this.filtroTipo() && p.tipo !== this.filtroTipo()) return false;
       if (this.filtroMarca() && p.marca !== this.filtroMarca()) return false;
-      if (p.preco > this.filtroPrecoMax()) return false;
+      if (this.faixaPreco() === 'ate50' && p.preco > 50) return false;
+      if (this.faixaPreco() === '50a150' && (p.preco < 50 || p.preco > 150)) return false;
+      if (this.faixaPreco() === 'mais150' && p.preco <= 150) return false;
+      if (this.apenasFull() && !p.emOferta && p.estoque <= 0) return false;
+      if (this.apenasFreteGratis() && p.preco < 80 && !p.emOferta) return false;
       if (this.apenasEmEstoque() && p.estoque <= 0) return false;
       return true;
     });
@@ -432,7 +796,9 @@ export class StoreDiscoveryComponent implements OnInit, OnDestroy {
     () =>
       Boolean(this.filtroTipo()) ||
       Boolean(this.filtroMarca()) ||
-      this.filtroPrecoMax() < 1000 ||
+      Boolean(this.faixaPreco()) ||
+      this.apenasFull() ||
+      this.apenasFreteGratis() ||
       this.apenasEmEstoque() ||
       Boolean(this.colecaoAtiva())
   );
@@ -459,13 +825,24 @@ export class StoreDiscoveryComponent implements OnInit, OnDestroy {
     this.pagina.set(1);
   }
 
+  toggleMarca(marca: string): void {
+    this.filtroMarca.set(this.filtroMarca() === marca ? '' : marca);
+    this.pagina.set(1);
+  }
+
+  toggleFaixaPreco(faixa: 'ate50' | '50a150' | 'mais150'): void {
+    this.faixaPreco.set(this.faixaPreco() === faixa ? '' : faixa);
+    this.pagina.set(1);
+  }
+
   limparFiltros(): void {
     this.filtroTipo.set('');
     this.filtroMarca.set('');
-    this.filtroPrecoMax.set(1000);
+    this.faixaPreco.set('');
+    this.apenasFull.set(false);
+    this.apenasFreteGratis.set(false);
     this.apenasEmEstoque.set(false);
     this.colecaoAtiva.set('');
-    this.termoBusca.set('');
     this.pagina.set(1);
   }
 

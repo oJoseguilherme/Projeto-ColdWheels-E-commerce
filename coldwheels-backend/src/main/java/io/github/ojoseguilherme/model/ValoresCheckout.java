@@ -6,7 +6,7 @@ import java.util.Locale;
 import io.github.ojoseguilherme.exception.BusinessValidationException;
 
 public record ValoresCheckout(BigDecimal subtotal, BigDecimal desconto, BigDecimal frete) {
-    public static ValoresCheckout calcular(BigDecimal subtotal, String cep, String modalidade, String codigo) {
+    public static ValoresCheckout calcular(BigDecimal subtotal, String modalidade, String codigo) {
         String cupom = codigo == null ? "" : codigo.trim().toUpperCase(Locale.ROOT);
         int percentual = switch (cupom) {
             case "", "FRETEGRATIS" -> 0;
@@ -15,13 +15,9 @@ public record ValoresCheckout(BigDecimal subtotal, BigDecimal desconto, BigDecim
             case "JANIOPHP" -> 60;
             default -> throw new BusinessValidationException("Cupom inválido.");
         };
-        int regiao = Character.digit(cep.charAt(0), 10);
-        int adicional = regiao <= 3 ? 0 : regiao <= 6 ? 4 : 7;
-        boolean faixaGratis = subtotal.compareTo(BigDecimal.valueOf(249)) >= 0;
         int centavos = switch (modalidade) {
-            case "economico" -> faixaGratis ? 0 : 1490 + 100 * adicional;
-            case "expresso" -> faixaGratis ? 990 : 2690 + 100 * adicional;
-            case "full" -> faixaGratis ? 0 : 1990 + 100 * adicional;
+            case "gratis" -> 0;
+            case "expresso" -> 1999;
             default -> throw new BusinessValidationException("Modalidade de entrega inválida.");
         };
         BigDecimal desconto = subtotal.multiply(BigDecimal.valueOf(percentual, 2)).setScale(2, RoundingMode.HALF_UP);

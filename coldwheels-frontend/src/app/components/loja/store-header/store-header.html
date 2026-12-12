@@ -21,8 +21,8 @@
         <span class="cw-logo-fallback">COLDWHEELS</span>
       </a>
 
-      <div class="cw-search-dock">
-        <form class="cw-search-box" (ngSubmit)="onSubmitBusca()">
+      <div class="cw-search-dock" [class.cw-search-open]="sugestoesAbertas() && sugestoesTermos().length > 0">
+        <form #searchBoxRef class="cw-search-box" (ngSubmit)="onSubmitBusca()">
           <div class="cw-search-field">
             <input
               id="cw-store-search"
@@ -30,7 +30,8 @@
               name="busca"
               [(ngModel)]="termoBusca"
               (ngModelChange)="onBuscar()"
-              (focus)="sugestoesAbertas.set(termoBusca.trim().length >= 2)"
+              (focus)="sugestoesAbertas.set(termoBusca.trim().length >= 1)"
+              (keydown.escape)="sugestoesAbertas.set(false)"
               placeholder=" "
               autocomplete="off"
             />
@@ -43,24 +44,26 @@
               <mat-icon>close</mat-icon>
             </button>
           }
+          <span class="cw-search-divider" aria-hidden="true"></span>
           <button type="submit" class="cw-search-btn" aria-label="Pesquisar">
             <mat-icon>search</mat-icon>
           </button>
 
-          @if (sugestoesAbertas() && sugestoesBusca().length > 0) {
+          @if (sugestoesAbertas() && sugestoesTermos().length > 0) {
             <div class="cw-search-suggestions" role="listbox">
-              @for (sug of sugestoesBusca(); track sug.tipoSlug + '-' + sug.id) {
-                <button type="button" class="cw-sug-item" (click)="abrirSugestao(sug)">
-                  <img [src]="sug.imagemUrl" [alt]="sug.nome" />
-                  <div>
-                    <strong>{{ sug.nome }}</strong>
-                    <small>{{ sug.categoriaNome }}</small>
-                  </div>
+              @for (sug of sugestoesTermos(); track sug.termo) {
+                <button
+                  type="button"
+                  class="cw-sug-row"
+                  role="option"
+                  (mousedown)="$event.preventDefault(); selecionarSugestaoTermo(sug.termo)"
+                >
+                  <mat-icon class="cw-sug-icon">search</mat-icon>
+                  <span class="cw-sug-text">
+                    @if (sug.antes) {<strong>{{ sug.antes }}</strong>}<span>{{ sug.match }}</span><strong>{{ sug.depois }}</strong>
+                  </span>
                 </button>
               }
-              <button type="button" class="cw-sug-all" (click)="onSubmitBusca()">
-                Ver todos os resultados para "{{ termoBusca }}"
-              </button>
             </div>
           }
         </form>
@@ -136,7 +139,6 @@
               <a routerLink="/minha-conta"><mat-icon>dashboard</mat-icon> Minha conta</a>
               <a routerLink="/meus-pedidos"><mat-icon>local_shipping</mat-icon> Meus pedidos</a>
               <a routerLink="/loja/favoritos"><mat-icon>favorite</mat-icon> Favoritos</a>
-              <a routerLink="/loja/recentes"><mat-icon>history</mat-icon> Vistos recentemente</a>
               <a routerLink="/pos-venda"><mat-icon>support_agent</mat-icon> Trocas e pós-venda</a>
               <a routerLink="/ajuda"><mat-icon>help_outline</mat-icon> Central de ajuda</a>
               @if (auth.admin()) {

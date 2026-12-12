@@ -77,20 +77,84 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
             <section class="cw-step-panel">
               <!-- ETAPA 1: IDENTIFICAÇÃO -->
               @if (etapa() === 1) {
-                <h2>1. Identificação do comprador</h2>
-                <div class="cw-form-grid">
-                  <label>
-                    <span>Nome completo</span>
-                    <input type="text" [value]="nomeComprador" readonly />
-                  </label>
-                  <label>
-                    <span>E-mail</span>
-                    <input type="email" [value]="emailComprador" readonly />
-                  </label>
+                <div class="cw-step-banner">
+                  <div class="cw-step-title-group">
+                    <span class="cw-step-badge">1</span>
+                    <div>
+                      <h2>Identificação do comprador</h2>
+                      <p class="cw-step-sub">Confira os dados da sua conta para continuar.</p>
+                    </div>
+                  </div>
+                  <span class="cw-secure-pill">
+                    <mat-icon>verified_user</mat-icon> Ambiente seguro
+                  </span>
                 </div>
-                <div class="cw-step-footer">
-                  <a routerLink="/loja/carrinho" class="cw-btn-sec">Voltar ao carrinho</a>
-                  <button type="button" class="cw-btn-pri" (click)="avancarParaEntrega()">Continuar para entrega</button>
+
+                <div class="cw-form-grid cw-id-grid">
+                  <div class="cw-field">
+                    <label for="ck-nome">Nome completo <span class="cw-req">*</span></label>
+                    <div
+                      class="cw-input-wrap"
+                      [class.is-error]="tentouAvancarEtapa1() && erroNome()"
+                      [class.is-valid]="!erroNome() && nomeComprador.trim().length > 0"
+                    >
+                      <mat-icon class="cw-field-icon">person_outline</mat-icon>
+                      <input
+                        id="ck-nome"
+                        type="text"
+                        [value]="nomeComprador" readonly
+                        placeholder="Seu nome completo"
+                        autocomplete="name"
+                        required
+                      />
+                      @if (!erroNome() && nomeComprador.trim().length > 0) {
+                        <mat-icon class="cw-valid-icon">check_circle</mat-icon>
+                      }
+                    </div>
+                    @if (tentouAvancarEtapa1() && erroNome()) {
+                      <span class="cw-field-err">{{ erroNome() }}</span>
+                    }
+                  </div>
+
+                  <div class="cw-field">
+                    <label for="ck-email">E-mail <span class="cw-req">*</span></label>
+                    <div
+                      class="cw-input-wrap"
+                      [class.is-error]="tentouAvancarEtapa1() && erroEmail()"
+                      [class.is-valid]="!erroEmail() && emailComprador.trim().length > 0"
+                    >
+                      <mat-icon class="cw-field-icon">mail_outline</mat-icon>
+                      <input
+                        id="ck-email"
+                        type="email"
+                        [value]="emailComprador" readonly
+                        placeholder="voce@exemplo.com"
+                        autocomplete="email"
+                        required
+                      />
+                      @if (!erroEmail() && emailComprador.trim().length > 0) {
+                        <mat-icon class="cw-valid-icon">check_circle</mat-icon>
+                      }
+                    </div>
+                    @if (tentouAvancarEtapa1() && erroEmail()) {
+                      <span class="cw-field-err">{{ erroEmail() }}</span>
+                    }
+                  </div>
+
+                </div>
+
+                <div class="cw-step-footer cw-step-footer-border">
+                  <a routerLink="/loja/carrinho" class="cw-btn-sec">
+                    <mat-icon>arrow_back</mat-icon> Voltar ao carrinho
+                  </a>
+                  <button
+                    type="button"
+                    class="cw-btn-pri"
+                    [class.cw-btn-incomplete]="!identificacaoCompleta()"
+                    (click)="avancarParaEntrega()"
+                  >
+                    Continuar para entrega <mat-icon>arrow_forward</mat-icon>
+                  </button>
                 </div>
               }
 
@@ -156,9 +220,13 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                   }
                 </div>
 
-                <div class="cw-step-footer">
-                  <button type="button" class="cw-btn-sec" (click)="etapa.set(1)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" [disabled]="!entregaSelecionada()" (click)="etapa.set(3)">Continuar para pagamento</button>
+                <div class="cw-step-footer cw-step-footer-border">
+                  <button type="button" class="cw-btn-sec" (click)="etapa.set(1)">
+                    <mat-icon>arrow_back</mat-icon> Voltar
+                  </button>
+                  <button type="button" class="cw-btn-pri" (click)="avancarParaPagamento()">
+                    Continuar para pagamento <mat-icon>arrow_forward</mat-icon>
+                  </button>
                 </div>
               }
 
@@ -267,15 +335,166 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .cw-stepper li.done span { background: #10b981; color: #fff; }
     .cw-checkout-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
     .cw-step-panel, .cw-order-summary {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
     }
-    .cw-step-panel h2 { margin: 0 0 18px; font-size: 1.25rem; }
+    .cw-step-panel h2 { margin: 0 0 18px; font-size: 1.25rem; color: #0f172a; }
+    .cw-step-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding-bottom: 20px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid #f1f5f9;
+      flex-wrap: wrap;
+    }
+    .cw-step-title-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .cw-step-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px -4px rgba(2, 132, 199, 0.45);
+    }
+    .cw-step-banner h2 {
+      margin: 0;
+      font-size: 1.22rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #0f172a;
+    }
+    .cw-step-sub {
+      margin: 4px 0 0;
+      font-size: 0.86rem;
+      color: #64748b;
+      line-height: 1.4;
+    }
+    .cw-secure-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #15803d;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .cw-secure-pill mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+    }
     .cw-step-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .cw-step-head h2 { margin: 0; }
-    .cw-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
-    .cw-form-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 0.84rem; font-weight: 600; color: #334155; }
+    .cw-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .cw-form-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; font-weight: 600; color: #334155; }
     .cw-form-grid input, .cw-form-grid select {
-      padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;
+      padding: 11px 13px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 11px;
+      font-size: 0.92rem;
+      background: #f8fafc;
+      color: #0f172a;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+    .cw-form-grid input::placeholder { color: #94a3b8; }
+    .cw-form-grid input:focus, .cw-form-grid select:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12);
+    }
+    .cw-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cw-field label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #1e293b;
+      display: inline-flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 3px;
+    }
+    .cw-req { color: #0284c7; }
+    .cw-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 46px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .cw-input-wrap:hover {
+      border-color: #cbd5e1;
+    }
+    .cw-input-wrap:focus-within {
+      background: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12);
+    }
+    .cw-input-wrap.is-error {
+      border-color: #ef4444;
+      background: #fef2f2;
+    }
+    .cw-input-wrap.is-error:focus-within {
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14);
+    }
+    .cw-input-wrap input {
+      flex: 1;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      height: 100%;
+      font-size: 0.94rem;
+      color: #0f172a;
+      min-width: 0;
+    }
+    .cw-field-icon {
+      font-size: 19px;
+      width: 19px;
+      height: 19px;
+      color: #64748b;
+      flex-shrink: 0;
+    }
+    .cw-input-wrap:focus-within .cw-field-icon {
+      color: #0284c7;
+    }
+    .cw-valid-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      color: #10b981;
+      flex-shrink: 0;
+    }
+    .cw-field-err {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #dc2626;
     }
     .cw-addr-list, .cw-ship-list { display: grid; gap: 10px; }
     .cw-addr-card, .cw-ship-card {
@@ -306,13 +525,24 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .cw-rev-box { padding: 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
     .cw-rev-box h4 { margin: 0 0 4px; font-size: 0.9rem; color: #0369a1; }
     .cw-rev-box p { margin: 0; font-size: 0.9rem; color: #334155; }
-    .cw-step-footer { margin-top: 22px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .cw-step-footer { margin-top: 24px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .cw-step-footer-border { padding-top: 20px; border-top: 1px solid #f1f5f9; }
     .cw-btn-pri, .cw-btn-sec, .cw-btn-link {
-      padding: 11px 20px; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
-      text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      padding: 11px 22px; border-radius: 12px; font-weight: 700; font-size: 0.92rem;
+      text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
-    .cw-btn-pri { background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #fff; border: none; }
-    .cw-btn-sec { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    .cw-btn-pri mat-icon, .cw-btn-sec mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    .cw-btn-pri {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #fff;
+      border: none;
+      box-shadow: 0 8px 18px -6px rgba(2, 132, 199, 0.55);
+    }
+    .cw-btn-pri:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .cw-btn-pri.cw-btn-incomplete { opacity: 0.82; }
+    .cw-btn-sec { background: #ffffff; color: #334155; border: 1.5px solid #e2e8f0; }
+    .cw-btn-sec:hover { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
     .cw-btn-link { background: transparent; border: none; color: #0284c7; padding: 6px 10px; }
     .cw-order-summary { position: sticky; top: 88px; display: flex; flex-direction: column; gap: 10px; }
     .cw-order-summary h3 { margin: 0 0 6px; }
@@ -367,6 +597,8 @@ export class StoreCheckoutComponent implements OnInit {
   readonly processando = signal(false);
   readonly pedidoCriado = signal<Pedido | null>(null);
 
+  readonly tentouAvancarEtapa1 = signal(false);
+
   nomeComprador = '';
   emailComprador = '';
 
@@ -390,10 +622,7 @@ export class StoreCheckoutComponent implements OnInit {
     return c?.percentual ? Math.round(Math.round(this.cart.subtotal() * 100) * c.percentual / 100) / 100 : 0;
   });
 
-  readonly valorFrete = computed(() => {
-    if (this.consumer.cupomAtivo()?.freteGratis) return 0;
-    return this.entregaSelecionada()?.valor ?? 0;
-  });
+  readonly valorFrete = computed(() => this.consumer.cupomAtivo()?.freteGratis ? 0 : this.entregaSelecionada()?.valor ?? 0);
 
   readonly total = computed(() =>
     Math.max(0, this.cart.subtotal() - this.desconto() + this.valorFrete())
@@ -410,6 +639,13 @@ export class StoreCheckoutComponent implements OnInit {
     const padrao = this.enderecos.itens().find((e) => e.padrao) ?? this.enderecos.itens()[0];
     if (padrao) {
       this.selecionarEndereco(padrao);
+    } else {
+      const ops = this.consumer.simularFrete('');
+      this.opcoesEntrega.set(ops);
+      this.entregaSelecionada.set(ops[0]);
+      this.endForm = this.novoEndVazio();
+      this.endForm.destinatario = this.nomeComprador;
+      this.formEnderecoAberto.set(true);
     }
   }
 
@@ -417,17 +653,47 @@ export class StoreCheckoutComponent implements OnInit {
     if (n <= this.etapa()) this.etapa.set(n);
   }
 
+  erroNome(): string {
+    const n = this.nomeComprador.trim();
+    if (!n) return 'Informe seu nome completo.';
+    return '';
+  }
+
+  erroEmail(): string {
+    const e = this.emailComprador.trim();
+    if (!e) return 'Informe seu e-mail.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return 'Informe um e-mail válido.';
+    return '';
+  }
+
+  identificacaoCompleta(): boolean {
+    return !this.erroNome() && !this.erroEmail();
+  }
+
   avancarParaEntrega(): void {
-    if (!this.nomeComprador.trim() || !this.emailComprador.trim()) {
-      this.ui.mostrarToast('Preencha nome e e-mail para continuar.', 'aviso');
+    this.tentouAvancarEtapa1.set(true);
+    if (!this.identificacaoCompleta()) {
+      this.ui.mostrarToast('Complete todos os dados de identificação corretamente para continuar.', 'aviso');
       return;
+    }
+    if (this.enderecos.itens().length === 0) {
+      this.endForm.destinatario = this.endForm.destinatario || this.nomeComprador;
+      this.formEnderecoAberto.set(true);
     }
     this.etapa.set(2);
   }
 
+  avancarParaPagamento(): void {
+    if (this.formEnderecoAberto() || !this.enderecoAtual()) {
+      this.ui.mostrarToast('Cadastre e salve um endereço de entrega antes de continuar.', 'aviso');
+      return;
+    }
+    this.etapa.set(3);
+  }
+
   selecionarEndereco(end: EnderecoCliente): void {
     this.enderecoSelecionadoId.set(end.id);
-    const ops = this.consumer.simularFrete(end.cep, this.cart.subtotal());
+    const ops = this.consumer.simularFrete(end.cep);
     this.opcoesEntrega.set(ops);
     this.entregaSelecionada.set(ops[0]);
   }
@@ -459,6 +725,8 @@ export class StoreCheckoutComponent implements OnInit {
   }
 
   async salvarEnderecoForm(): Promise<void> {
+    this.endForm.apelido = this.endForm.apelido.trim() || 'Principal';
+    this.endForm.destinatario = this.endForm.destinatario.trim() || this.nomeComprador;
     let salvo: EnderecoCliente;
     try { salvo = await this.enderecos.salvar(this.endForm, this.enderecoEditandoId() ?? undefined); }
     catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); return; }
@@ -473,7 +741,7 @@ export class StoreCheckoutComponent implements OnInit {
     .replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
 
   confirmarPedido(): void {
-    if (this.processando() || !this.entregaSelecionada()) return;
+    if (this.processando() || !this.entregaSelecionada() || this.formEnderecoAberto()) return;
     if (!this.auth.autenticado()) {
       this.auth.exigirLogin('Faça login para finalizar seu pedido na ColdWheels.');
       return;

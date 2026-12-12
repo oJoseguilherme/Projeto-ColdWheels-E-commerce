@@ -435,7 +435,7 @@ export class StoreProductDetailComponent implements OnInit, OnDestroy {
       this.ui.mostrarToast('Informe um CEP válido com 8 dígitos.', 'aviso');
       return;
     }
-    this.opcoesFrete.set(this.consumer.simularFrete(digits, p.preco * this.quantidade()));
+    this.opcoesFrete.set(this.consumer.simularFrete(digits));
     this.viaCep.consultar(digits).pipe(catchError(() => of(null))).subscribe((res) => {
       if (res && !res.erro && res.localidade) {
         this.cidadeCep.set(`${res.localidade} - ${res.uf}`);

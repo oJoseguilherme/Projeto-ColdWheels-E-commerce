@@ -69,6 +69,9 @@ export class AuthUiComponent implements OnDestroy {
   readonly enviando = signal(false);
   readonly entrandoGoogle = signal(false);
   readonly mensagemErro = signal('');
+  readonly mensagemInfo = signal('');
+  readonly etapa2fa = signal<'login' | 'registro' | null>(null);
+  readonly emailMascarado2fa = signal('');
   readonly mostrarSenha = signal(false);
   readonly mostrarConfirmarSenha = signal(false);
   readonly textoDigitado = signal('');
@@ -77,6 +80,7 @@ export class AuthUiComponent implements OnDestroy {
   email = '';
   senha = '';
   confirmarSenha = '';
+  codigo2fa = '';
   emailTocado = false;
   senhaTocada = false;
   confirmarTocado = false;
@@ -136,13 +140,47 @@ export class AuthUiComponent implements OnDestroy {
 
   alternarModo(): void {
     this.isSignIn.update((v) => !v);
+    this.etapa2fa.set(null);
+    this.codigo2fa = '';
     this.mensagemErro.set('');
+    this.mensagemInfo.set('');
     this.mostrarSenha.set(false);
     this.mostrarConfirmarSenha.set(false);
     this.confirmarSenha = '';
     this.emailTocado = false;
     this.senhaTocada = false;
     this.confirmarTocado = false;
+  }
+
+  voltarDo2fa(): void {
+    this.etapa2fa.set(null);
+    this.codigo2fa = '';
+    this.mensagemErro.set('');
+    this.mensagemInfo.set('');
+  }
+
+  reenviarCodigo2fa(): void {
+    this.codigo2fa = '';
+    this.mensagemErro.set('');
+    if (this.etapa2fa() === 'registro') {
+      this.registrar();
+    } else {
+      this.entrar();
+    }
+  }
+
+  confirmarCodigo2fa(): void {
+    const cod = this.codigo2fa.replace(/\D/g, '');
+    if (cod.length !== 6) {
+      this.mensagemErro.set('Informe o código de 6 dígitos enviado para o seu e-mail.');
+      return;
+    }
+    this.codigo2fa = cod;
+    if (this.etapa2fa() === 'registro') {
+      this.registrar(cod);
+    } else {
+      this.entrar(cod);
+    }
   }
 
   alternarVisibilidadeSenha(): void {
@@ -207,7 +245,7 @@ export class AuthUiComponent implements OnDestroy {
     }
   }
 
-  entrar(): void {
+  entrar(codigo?: string): void {
     const emailLimpo = this.email.trim();
     if (!emailLimpo || !this.senha.trim()) {
       this.mensagemErro.set('Informe seu e-mail e sua senha.');
@@ -215,27 +253,38 @@ export class AuthUiComponent implements OnDestroy {
     }
 
     this.mensagemErro.set('');
+    this.mensagemInfo.set('');
     this.enviando.set(true);
 
-    this.auth.login(emailLimpo, this.senha).subscribe({
+    this.auth.login(emailLimpo, this.senha, codigo).subscribe({
       next: (res) => {
         this.enviando.set(false);
-        this.senha = '';
-        this.autenticado.emit();
-        if (!this.emModal) {
-          const retorno = this.auth.consumirUrlRetorno();
-          const destino = res.sessao.roles.includes('ADMIN') ? '/admin' : (retorno || '/');
-          void this.router.navigateByUrl(destino);
+        if ('requer2fa' in res && res.requer2fa) {
+          this.etapa2fa.set('login');
+          this.emailMascarado2fa.set(res.emailMascarado);
+          this.mensagemInfo.set(res.mensagem);
+          return;
+        }
+        if ('accessToken' in res) {
+          this.senha = '';
+          this.codigo2fa = '';
+          this.etapa2fa.set(null);
+          this.autenticado.emit();
+          if (!this.emModal) {
+            const retorno = this.auth.consumirUrlRetorno();
+            const destino = res.sessao.roles.includes('ADMIN') ? '/admin' : (retorno || '/');
+            void this.router.navigateByUrl(destino);
+          }
         }
       },
       error: (err: HttpErrorResponse) => {
         this.enviando.set(false);
-        this.mensagemErro.set(err.error?.message || 'E-mail ou senha inválidos.');
+        this.mensagemErro.set(err.error?.erro || err.error?.message || 'E-mail ou senha inválidos.');
       }
     });
   }
 
-  registrar(): void {
+  registrar(codigo?: string): void {
     const nomeLimpo = this.nome.trim();
     const emailLimpo = this.email.trim();
     this.emailTocado = true;
@@ -260,13 +309,22 @@ export class AuthUiComponent implements OnDestroy {
     }
 
     this.mensagemErro.set('');
+    this.mensagemInfo.set('');
     this.enviando.set(true);
 
-    this.auth.registrar(nomeLimpo, emailLimpo, this.senha).subscribe({
-      next: () => {
+    this.auth.registrar(nomeLimpo, emailLimpo, this.senha, codigo).subscribe({
+      next: (res) => {
         this.enviando.set(false);
+        if ('requer2fa' in res && res.requer2fa) {
+          this.etapa2fa.set('registro');
+          this.emailMascarado2fa.set(res.emailMascarado);
+          this.mensagemInfo.set(res.mensagem);
+          return;
+        }
         this.senha = '';
         this.confirmarSenha = '';
+        this.codigo2fa = '';
+        this.etapa2fa.set(null);
         this.autenticado.emit();
         if (!this.emModal) {
           const retorno = this.auth.consumirUrlRetorno();
@@ -275,7 +333,7 @@ export class AuthUiComponent implements OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.enviando.set(false);
-        this.mensagemErro.set(err.error?.message || 'Não foi possível criar sua conta.');
+        this.mensagemErro.set(err.error?.erro || err.error?.message || 'Não foi possível criar sua conta.');
       }
     });
   }

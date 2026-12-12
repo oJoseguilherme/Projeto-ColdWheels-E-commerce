@@ -1,4 +1,4 @@
-// Executar em uma base descartável com a API e o Keycloak locais ativos:
+// Executar em uma base descartável com API, Keycloak, RabbitMQ e Mailpit locais ativos:
 // CW_ADMIN_PASSWORD=... node --test tests/checkout/checkout.test.mjs
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -19,20 +19,63 @@ async function sucesso(method, path, token, data) {
   return res.data;
 }
 
+async function iniciarDesafio(path, dados, token, destinatario = dados.email) {
+  const mailpit = 'http://127.0.0.1:8025/api/v1';
+  const listar = async () => (await (await fetch(mailpit + '/messages')).json()).messages ?? [];
+  const anteriores = new Set((await listar()).map(mail => mail.ID));
+  assert.equal((await requisicao('POST', path, token, dados)).status, token ? 200 : 202);
+  for (let tentativa = 0; tentativa < 40; tentativa++) {
+    const mail = (await listar()).find(item => !anteriores.has(item.ID)
+      && item.To.some(destino => destino.Address === destinatario));
+    if (mail) {
+      const codigo = /[0-9]{6}/.exec(mail.Subject)?.[0];
+      assert.ok(codigo, 'O código está no assunto do e-mail de verificação.');
+      return codigo;
+    }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert.fail('Mailpit não recebeu o e-mail para ' + path);
+}
+
 async function novoCliente() {
   const id = randomUUID();
-  const conta = await sucesso('POST', '/auth/registrar', null, {
-    nome: 'Cliente Teste', email: id + '@example.org', senha: 'Cw7' + id
-  });
+  const dados = { nome: 'Cliente Teste', email: id + '@example.org', senha: 'Cw7' + id };
+  const codigo2fa = await iniciarDesafio('/auth/registrar', dados);
+  const conta = await sucesso('POST', '/auth/registrar', null, { ...dados, codigo2fa });
+  assert.ok(conta.sessao.roles.includes('CLIENTE'));
   return conta.accessToken;
 }
 
-test('endereços por titular, checkout concorrente e estorno único', async () => {
+test('OTP pelo Mailpit, endereços por titular, reserva concorrente e estorno único', async () => {
   assert.ok(process.env.CW_ADMIN_PASSWORD, 'Defina CW_ADMIN_PASSWORD no ambiente de testes.');
-  const { accessToken: admin } = await sucesso('POST', '/auth/login', null, {
-    email: 'admin@coldwheels.local', senha: process.env.CW_ADMIN_PASSWORD
-  });
+  const login = { email: 'admin@coldwheels.local', senha: process.env.CW_ADMIN_PASSWORD };
+  const codigo2fa = await iniciarDesafio('/auth/login', login);
+  const { accessToken: admin } = await sucesso('POST', '/auth/login', null, { ...login, codigo2fa });
+  assert.ok(admin);
+  const cadastro = {
+    nome: 'Conta para teste de tentativas',
+    email: randomUUID() + '@example.org',
+    senha: 'Cw7' + randomUUID()
+  };
+  const codigoCadastro = await iniciarDesafio('/auth/registrar', cadastro);
+  const incorreto = codigoCadastro === '000000' ? '000001' : '000000';
+  for (let tentativa = 1; tentativa <= 5; tentativa++) {
+    const resposta = await requisicao('POST', '/auth/registrar', null, { ...cadastro, codigo2fa: incorreto });
+    assert.equal(resposta.status, tentativa < 5 ? 400 : 429);
+  }
+  assert.equal((await requisicao('POST', '/auth/registrar', null, cadastro)).status, 429);
+  assert.equal((await requisicao('POST', '/auth/login', null, { ...login, codigo2fa })).status, 400);
   const [a, b] = await Promise.all([novoCliente(), novoCliente()]);
+  const novoEmail = randomUUID() + '@example.org';
+  const campo = 'emailComunicacao';
+  const codigoPerfil = await iniciarDesafio('/perfil/verificacao/solicitar',
+    { campo, canal: 'EMAIL', novoValor: novoEmail }, a, novoEmail);
+  assert.equal((await requisicao('PUT', '/perfil/me/protegido', a,
+    { campo, valor: 'outro@example.org', codigo: codigoPerfil })).status, 400);
+  const perfil = await sucesso('PUT', '/perfil/me/protegido', a, { campo, valor: novoEmail, codigo: codigoPerfil });
+  assert.equal(perfil.emailComunicacao, novoEmail);
+  assert.equal((await sucesso('GET', '/perfil/me', b)).emailComunicacao === novoEmail, false);
+
   const base = '/minha-conta/enderecos';
   const dados = { apelido: 'Casa', destinatario: 'Teste', cep: '77000-000',
     logradouro: 'Rua de Teste', numero: '1', bairro: 'Centro', cidade: 'Palmas', uf: 'TO' };
@@ -46,8 +89,8 @@ test('endereços por titular, checkout concorrente e estorno único', async () =
     descricao: 'Pista de teste', preco: 50, estoque, idadeMinima: 6, quantidadePecas: 2, colecao: 'Teste' });
   const p = await criarPista(1);
   const item = { tipoProduto: 'PISTA', idProduto: p.id, quantidade: 1 };
-  const pedido = { tentativa: randomUUID(), enderecoId: endereco.id, modalidade: 'economico',
-    cupom: 'COLD10', pagamento: 'PIX', totalEsperado: 66.9, itens: [item] };
+  const pedido = { tentativa: randomUUID(), enderecoId: endereco.id, modalidade: 'expresso',
+    cupom: 'COLD10', pagamento: 'PIX', totalEsperado: 64.99, itens: [item] };
   const criar = (token, body) => requisicao('POST', '/pedidos/meus', token, body);
   assert.equal((await criar(b, pedido)).status, 404);
   assert.equal((await criar(a, { ...pedido, totalEsperado: 1 })).status, 400);
@@ -58,9 +101,9 @@ test('endereços por titular, checkout concorrente e estorno único', async () =
   const titular = primeiro ? a : b;
   const enderecoId = primeiro ? endereco.id : outro.id;
   assert.equal(compra.status, 'PENDENTE');
-  assert.equal(compra.quantiaTotal, 66.9);
+  assert.equal(compra.quantiaTotal, 64.99);
   assert.equal(compra.valores.desconto, 5);
-  assert.equal(compra.valores.frete, 21.9);
+  assert.equal(compra.valores.frete, 19.99);
   assert.equal((await criar(titular, { ...pedido, enderecoId })).data.id, compra.id);
   const estoque = async () => (await sucesso('GET', '/pistas/' + p.id)).estoque;
   assert.equal(await estoque(), 0);

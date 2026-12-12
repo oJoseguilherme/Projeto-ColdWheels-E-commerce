@@ -14,8 +14,15 @@ describe('Estoque', () => {
       providers: [provideRouter([])],
     }).compileComponents();
 
+    const service = TestBed.inject(EstoqueService);
+    vi.spyOn(service, 'getItens').mockReturnValue(of([{
+      id: 1, nome: 'Pista de teste', tipo: 'PISTA', codigoSku: 'PISTA-1',
+      quantidade: 5, estoqueMinimo: 3, status: 'EM_ESTOQUE', preco: 50
+    }]));
+    vi.spyOn(service, 'getResumo').mockReturnValue(of({ emEstoque: 1, estoqueBaixo: 0, esgotado: 0 }));
     fixture = TestBed.createComponent(Estoque);
     component = fixture.componentInstance;
+    fixture.detectChanges();
     await fixture.whenStable();
   });
 
@@ -24,8 +31,8 @@ describe('Estoque', () => {
   });
 
   it('deve carregar itens e resumo de estoque', () => {
-    expect(component.itens.length).toBeGreaterThan(0);
-    expect(component.resumo).toBeDefined();
+    expect(component.itens.map(item => item.nome)).toEqual(['Pista de teste']);
+    expect(component.resumo.emEstoque).toBe(1);
   });
 
   it('deve preservar lista vazia legítima sem fazer fallback para mock', () => {

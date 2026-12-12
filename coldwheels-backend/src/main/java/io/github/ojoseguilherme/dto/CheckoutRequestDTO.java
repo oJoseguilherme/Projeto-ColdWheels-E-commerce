@@ -8,7 +8,7 @@ import jakarta.validation.constraints.*;
 
 public record CheckoutRequestDTO(
         @NotNull UUID tentativa, @NotNull UUID enderecoId,
-        @NotBlank @Pattern(regexp = "economico|expresso|full") String modalidade,
+        @NotBlank @Pattern(regexp = "gratis|expresso") String modalidade,
         @NotBlank @Pattern(regexp = "PIX|CARTAO|BOLETO") String pagamento,
         @Size(max = 30) String cupom, @NotNull @PositiveOrZero BigDecimal totalEsperado,
         @NotEmpty @Size(max = 200) List<@NotNull @Valid ItemPedidoRequestDTO> itens) {}

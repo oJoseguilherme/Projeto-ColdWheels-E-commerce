@@ -184,7 +184,7 @@ public class PedidoServiceImpl implements PedidoService {
         pedido.setStatus("PENDENTE");
         pedido.setDataPedido(LocalDateTime.now());
         BigDecimal subtotal = adicionarItens(pedido, dto.itens(), true);
-        ValoresCheckout valores = ValoresCheckout.calcular(subtotal, endereco.dados.cep(), dto.modalidade(), dto.cupom());
+        ValoresCheckout valores = ValoresCheckout.calcular(subtotal, dto.modalidade(), dto.cupom());
         if (valores.total().compareTo(dto.totalEsperado()) != 0) {
             throw new BusinessValidationException("O valor da compra mudou. Atualize os itens do carrinho antes de confirmar.");
         }
