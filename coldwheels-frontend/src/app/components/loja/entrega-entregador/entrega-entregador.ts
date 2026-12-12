@@ -121,9 +121,14 @@ interface WakeLockSentinelLike {
               Ao confirmar, o pedido <strong>{{ rastreamento()?.numeroPedido }}</strong> será marcado como
               <strong>ENTREGUE</strong>, o compartilhamento do seu GPS será encerrado e este link perderá a validade.
             </p>
+            <label for="codigo-entrega">Código de seis dígitos informado pelo cliente</label>
+            <input id="codigo-entrega" inputmode="numeric" maxlength="6" autocomplete="off"
+              [value]="codigoEntrega()" (input)="codigoEntrega.set($any($event.target).value.replace(regexNaoDigito, ''))"
+              (keydown.enter)="confirmarEntrega()" />
+            @if (mensagemErro()) { <p role="alert">{{ mensagemErro() }}</p> }
             <div class="cw-modal-btns">
               <button type="button" class="cw-btn-cancel" (click)="modalConfirmacaoAberto.set(false)">Voltar</button>
-              <button type="button" class="cw-btn-ok" (click)="confirmarEntrega()">Sim, entregue!</button>
+              <button type="button" class="cw-btn-ok" [disabled]="codigoEntrega().length !== 6 || concluindo()" (click)="confirmarEntrega()">Confirmar entrega</button>
             </div>
           </div>
         </div>
@@ -131,6 +136,8 @@ interface WakeLockSentinelLike {
     </div>
   `,
   styles: [`
+    #codigo-entrega { display: block; width: 100%; margin: 8px 0 16px; padding: 10px; border-radius: 8px; border: 1px solid #94a3b8; }
+    .cw-btn-ok:disabled { opacity: .55; cursor: not-allowed; }
     .cw-del-shell {
       min-height: 100svh;
       background: radial-gradient(circle at top, #152b47 0%, #0b1220 75%);
@@ -258,6 +265,8 @@ export class EntregaEntregadorComponent implements OnInit, OnDestroy {
   readonly entregaConcluida = signal(false);
   readonly concluindo = signal(false);
   readonly modalConfirmacaoAberto = signal(false);
+  readonly codigoEntrega = signal('');
+  readonly regexNaoDigito = /[^0-9]/g;
   readonly online = signal(typeof navigator !== 'undefined' ? navigator.onLine : true);
   readonly wakeLockAtivo = signal(false);
   readonly mensagemErro = signal('');
@@ -353,14 +362,17 @@ export class EntregaEntregadorComponent implements OnInit, OnDestroy {
   }
 
   confirmarEntrega(): void {
-    this.modalConfirmacaoAberto.set(false);
+    if (!/^[0-9]{6}$/.test(this.codigoEntrega()) || this.concluindo()) return;
     this.concluindo.set(true);
-    this.pararCompartilhamento();
+    this.mensagemErro.set('');
 
-    this.rastreamentoService.concluirEntregaEntregador(this.token).subscribe({
+    this.rastreamentoService.concluirEntregaEntregador(this.token, this.codigoEntrega()).subscribe({
       next: (dados) => {
         this.rastreamento.set(dados);
         this.concluindo.set(false);
+        this.modalConfirmacaoAberto.set(false);
+        this.pararCompartilhamento();
+        this.codigoEntrega.set('');
         this.entregaConcluida.set(true);
       },
       error: (err: HttpErrorResponse) => {

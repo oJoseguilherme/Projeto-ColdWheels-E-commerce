@@ -1,8 +1,10 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { catchError, of } from 'rxjs';
+import { EMPTY, Subscription, catchError, exhaustMap, finalize, of, timer } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CobrancaPix, PagamentoPixService } from '../../../services/pagamento-pix.service';
 
 import { EnderecosLojaService } from '../../../services/enderecos-loja.service';
 import { AuthService } from '../../../auth/auth.service';
@@ -31,7 +33,7 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
 
       <main class="cw-container">
         <!-- Stepper visual -->
-        @if (!processando() && !pedidoCriado()) {
+        @if (!processando() && !pedidoCriado() && !retomadaPix()) {
           <ol class="cw-stepper" aria-label="Etapas do checkout">
             <li [class.active]="etapa() === 1" [class.done]="etapa() > 1" (click)="irEtapa(1)">
               <span>1</span> Identificação
@@ -57,7 +59,7 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
         } @else if (pedidoCriado(); as ped) {
           <section class="cw-result-card res-pendente">
             <div class="cw-res-icon"><mat-icon>schedule</mat-icon></div>
-            <h1>{{ ped.status === 'PENDENTE' ? 'Pedido reservado' : 'Pedido registrado' }}</h1>
+            <h1>{{ ped.status === 'PAGO' ? 'Pagamento confirmado' : ped.status === 'PENDENTE' ? 'Pedido reservado' : 'Pedido registrado' }}</h1>
             @if (ped.status === 'PENDENTE') {
               <p>O estoque foi reservado até a confirmação do pagamento.</p>
             }
@@ -67,11 +69,44 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
               <div><dt>Total do pedido</dt><dd>{{ formatar(ped.quantiaTotal) }}</dd></div>
               <div><dt>Status</dt><dd [class.cw-pendente]="ped.status === 'PENDENTE'">{{ statusPedido[ped.status] }}</dd></div>
             </dl>
-            <p class="cw-pagamento-aviso">Pedido de demonstração. Nenhuma cobrança foi gerada.</p>
+            @if (ped.pixReal && ped.status === 'CANCELADO') {
+              <p role="status">A cobrança foi encerrada e o estoque foi liberado.</p>
+            }
+            @if (ped.pixReal && ped.status === 'PENDENTE') {
+              <section class="cw-pix" aria-label="Pagar com Pix">
+                <h2>Pagar com Pix</h2>
+                @if (carregandoPix()) { <p role="status">Solicitando o QR Code…</p> }
+                @if (pixFinalizado()) {
+                  <p role="status">A cobrança foi encerrada. Consulte o estado do pedido em Meus pedidos.</p>
+                }
+                @if (cobrancaPix()?.qrCode; as codigo) {
+                  <p>Escaneie o QR Code ou copie o código no aplicativo do seu banco.</p>
+                  @if (cobrancaPix()?.qrCodeBase64; as imagem) {
+                    <img class="cw-pix-qr" [src]="'data:image/png;base64,' + imagem" alt="QR Code Pix deste pedido" />
+                  }
+                  <label for="ck-pix">Pix copia e cola</label>
+                  <input #codigoPix id="ck-pix" readonly [value]="codigo" (focus)="codigoPix.select()" />
+                  <button type="button" class="cw-btn-sec" (click)="copiarPix(codigoPix)">Copiar código</button>
+                  <p role="status">Aguardando confirmação do Mercado Pago…</p>
+                }
+                @if (erroPix(); as erro) { <p class="cw-pagamento-aviso" role="alert">{{ erro }}</p> }
+                @if (!carregandoPix() && !pixFinalizado() && !cobrancaPix()?.qrCode) {
+                  <button type="button" class="cw-btn-sec" (click)="emitirPix(ped)">Buscar cobrança Pix</button>
+                }
+              </section>
+            } @else if (!ped.pixReal) {
+              <p class="cw-pagamento-aviso">Pedido de demonstração. Nenhuma cobrança foi gerada.</p>
+            }
             <div class="cw-res-actions">
               <a routerLink="/meus-pedidos" class="cw-btn-pri">Ver meus pedidos</a>
               <a routerLink="/" class="cw-btn-sec">Voltar para a loja</a>
             </div>
+          </section>
+        } @else if (retomadaPix()) {
+          <section class="cw-result-card">
+            <h1>Pagamento Pix</h1>
+            <p role="status">{{ erroPix() || 'Carregando seu pedido…' }}</p>
+            <a routerLink="/meus-pedidos" class="cw-btn-sec">Ver meus pedidos</a>
           </section>
         } @else if (cart.itens().length === 0) {
           <section class="cw-result-card">
@@ -245,13 +280,17 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                   <legend>Como você prefere pagar?</legend>
                   @for (opcao of meiosPagamento; track opcao.id) {
                     <label class="cw-pay-option" [class.active]="formaPagamento() === opcao.id">
-                      <input type="radio" name="pagamento" [value]="opcao.id" [ngModel]="formaPagamento()" (ngModelChange)="formaPagamento.set($event)" />
+                      <input type="radio" name="pagamento" [value]="opcao.id" [checked]="formaPagamento() === opcao.id" [disabled]="opcao.id === 'PIX' && !pixAtivo()" (change)="formaPagamento.set(opcao.id)" />
                       <mat-icon aria-hidden="true">{{ opcao.icone }}</mat-icon>
-                      <span><strong>{{ nomesPagamento[opcao.id] }}</strong><small>{{ opcao.descricao }}</small></span>
+                      <span><strong>{{ nomesPagamento[opcao.id] }}</strong><small>{{ opcao.id === 'PIX' && !pixAtivo() ? 'Indisponível no momento' : opcao.descricao }}</small></span>
                     </label>
                   }
                 </fieldset>
-                <p class="cw-pagamento-aviso">Ambiente de demonstração. A forma escolhida será registrada no pedido e o pagamento ficará pendente. Não informe dados bancários ou de cartão.</p>
+                @if (formaPagamento() === 'PIX') {
+                  <p class="cw-pagamento-aviso">O QR Code será exibido após a revisão. Use um CPF válido cadastrado em <a routerLink="/minha-conta/dados">Minha conta</a>.</p>
+                } @else {
+                  <p class="cw-pagamento-aviso">Cartão e boleto são demonstrativos. Nenhuma cobrança será gerada.</p>
+                }
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" (click)="etapa.set(2)">Voltar</button>
@@ -283,7 +322,7 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
 
                 <div class="cw-step-footer">
                   <button type="button" class="cw-btn-sec" [disabled]="!entregaSelecionada()" (click)="etapa.set(3)">Voltar</button>
-                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">Reservar pedido · {{ formatar(total()) }}</button>
+                  <button type="button" class="cw-btn-pri" (click)="confirmarPedido()">{{ formaPagamento() === 'PIX' ? 'Gerar Pix' : 'Reservar pedido' }} · {{ formatar(total()) }}</button>
                 </div>
               }
             </section>
@@ -518,10 +557,17 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .cw-pay-methods { display: grid; gap: 10px; margin: 12px 0; padding: 0; border: 0; }
     .cw-pay-methods legend { margin-bottom: 10px; font-size: .92rem; color: #475569; }
     .cw-pay-option { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px;
-      min-height: 72px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 12px; cursor: pointer; }
-    .cw-pay-option.active, .cw-pay-option:focus-within { border-color: #0369a1; background: #f0f9ff; }
+      min-height: 72px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 12px; cursor: pointer; color: #334155; background: #f1f5f9; }
+    .cw-pay-option.active { border-color: #0369a1; background: #f0f9ff; color: #075985; }
+    .cw-pay-option:has(input:focus-visible) { outline: 2px solid #0369a1; outline-offset: 2px; }
+    .cw-pay-option:has(input:disabled) { cursor: not-allowed; }
+    .cw-pix { display: grid; justify-items: center; gap: 10px; width: 100%; max-width: 28rem; margin: 1rem auto; }
+    .cw-pix p, .cw-pix h2 { margin: 0; }
+    .cw-pix input { width: 100%; min-width: 0; padding: .65rem; border: 1px solid #94a3b8; border-radius: 8px; }
+    .cw-pix-qr { width: min(240px, 100%); aspect-ratio: 1; padding: 8px; background: white; image-rendering: pixelated; }
     .cw-pay-option input { width: 17px; height: 17px; accent-color: #0369a1; }
-    .cw-pay-option mat-icon { color: #0369a1; }
+    .cw-pay-option mat-icon { color: #475569; }
+    .cw-pay-option.active mat-icon { color: #0369a1; }
     .cw-pay-option small { display: block; color: #475569; margin-top: 4px; }
     .cw-pagamento-aviso { margin: 12px 0; padding: 12px 14px; border-radius: 10px;
       background: #f1f5f9; color: #334155; font-size: .9rem; line-height: 1.45; }
@@ -596,6 +642,17 @@ export class StoreCheckoutComponent implements OnInit {
   private readonly ui = inject(StoreUiService);
   private readonly viaCep = inject(ViaCepService);
   private readonly router = inject(Router);
+  private readonly rota = inject(ActivatedRoute);
+  private readonly pix = inject(PagamentoPixService);
+  private readonly destroyRef = inject(DestroyRef);
+  private pollingPix?: Subscription;
+
+  readonly pixAtivo = signal(false);
+  readonly retomadaPix = signal(false);
+  readonly erroPix = signal('');
+  readonly carregandoPix = signal(false);
+  readonly cobrancaPix = signal<CobrancaPix | null>(null);
+  readonly pixFinalizado = computed(() => ['cancelled', 'rejected', 'refunded', 'charged_back'].includes(this.cobrancaPix()?.status ?? ''));
 
   readonly etapa = signal<EtapaCheckout>(1);
   readonly processando = signal(false);
@@ -621,7 +678,7 @@ export class StoreCheckoutComponent implements OnInit {
     { id: 'CARTAO', icone: 'credit_card', descricao: 'Pagamento à vista no cartão de crédito' },
     { id: 'BOLETO', icone: 'receipt_long', descricao: 'Pagamento à vista por boleto bancário' }
   ];
-  readonly formaPagamento = signal<FormaPagamento>('PIX');
+  readonly formaPagamento = signal<FormaPagamento>('BOLETO');
 
 
   readonly enderecoAtual = computed(() =>
@@ -640,6 +697,37 @@ export class StoreCheckoutComponent implements OnInit {
   );
 
   async ngOnInit(): Promise<void> {
+    const parametroPix = this.rota.snapshot.queryParamMap.get('pix');
+    if (parametroPix !== null) {
+      this.retomadaPix.set(true);
+      const id = Number(parametroPix);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        this.erroPix.set('Pedido inválido.');
+        return;
+      }
+      const titular = this.auth.sessao().subject;
+      this.pedidoService.getMeuPedidoById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: pedido => {
+          if (titular !== this.auth.sessao().subject) return;
+          if (!pedido.pixReal) {
+            this.erroPix.set('Este pedido não possui pagamento Pix online.');
+            return;
+          }
+          this.pedidoCriado.set(pedido);
+          if (pedido.status === 'PENDENTE') this.emitirPix(pedido);
+        },
+        error: () => this.erroPix.set('Não foi possível abrir o pedido.')
+      });
+      return;
+    }
+
+    this.pix.disponibilidade().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ ativo }) => {
+        this.pixAtivo.set(ativo);
+        if (ativo && this.etapa() < 3) this.formaPagamento.set('PIX');
+      },
+      error: () => this.pixAtivo.set(false)
+    });
     try { await this.enderecos.carregar(); }
     catch { this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'); }
     const user = this.auth.usuarioAtual();
@@ -787,6 +875,7 @@ export class StoreCheckoutComponent implements OnInit {
           if (titular !== this.auth.sessao().subject) return;
           this.pedidoCriado.set(pedidoReal);
           this.cart.limpar();
+          if (pedidoReal.pixReal && pedidoReal.status === 'PENDENTE') this.emitirPix(pedidoReal);
           this.consumer.removerCupom();
           this.processando.set(false);
           this.ui.mostrarToast(`Pedido ${pedidoReal.numeroPedido} registrado no sistema!`, 'sucesso');
@@ -800,6 +889,60 @@ export class StoreCheckoutComponent implements OnInit {
           );
         }
       });
+  }
+
+  emitirPix(pedido: Pedido): void {
+    if (this.carregandoPix()) return;
+    const titular = this.auth.sessao().subject;
+    this.carregandoPix.set(true);
+    this.erroPix.set('');
+    this.pollingPix?.unsubscribe();
+    this.pix.emitir(pedido.id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.carregandoPix.set(false))
+    ).subscribe({
+      next: cobranca => {
+        if (titular !== this.auth.sessao().subject) return;
+        this.aplicarCobranca(cobranca);
+        if (cobranca.statusPedido !== 'PENDENTE' || this.pixFinalizado()) return;
+        this.pollingPix = timer(4000, 4000).pipe(
+          exhaustMap(() => this.pix.consultar(pedido.id).pipe(catchError(err => {
+            this.erroPix.set('Falha temporária ao consultar o Pix. A tela tentará novamente.');
+            if (err.status === 401 || err.status === 403) this.pollingPix?.unsubscribe();
+            return EMPTY;
+          }))),
+          takeUntilDestroyed(this.destroyRef)
+        ).subscribe(atualizada => {
+          if (titular !== this.auth.sessao().subject) {
+            this.pollingPix?.unsubscribe();
+            return;
+          }
+          this.erroPix.set('');
+          this.aplicarCobranca(atualizada);
+          if (atualizada.statusPedido !== 'PENDENTE' || this.pixFinalizado()) this.pollingPix?.unsubscribe();
+        });
+      },
+      error: err => {
+        if (titular === this.auth.sessao().subject) {
+          this.erroPix.set(err?.error?.message || 'Não foi possível emitir o Pix. Tente novamente.');
+        }
+      }
+    });
+  }
+
+  private aplicarCobranca(cobranca: CobrancaPix): void {
+    this.cobrancaPix.set(cobranca);
+    this.pedidoCriado.update(pedido => pedido ? { ...pedido, status: cobranca.statusPedido } : null);
+  }
+
+  async copiarPix(campo: HTMLInputElement): Promise<void> {
+    campo.select();
+    try {
+      await navigator.clipboard.writeText(campo.value);
+      this.ui.mostrarToast('Código Pix copiado.', 'sucesso');
+    } catch {
+      this.ui.mostrarToast('Código selecionado. Use a opção de copiar do seu dispositivo.', 'aviso');
+    }
   }
 
   formatar(v: number): string {

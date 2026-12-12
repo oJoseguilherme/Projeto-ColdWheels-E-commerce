@@ -21,7 +21,7 @@ foreach ($chave in 'CW_OIDC_SECRET','CW_ADMIN_PASSWORD','CW_KC_ADMIN_PASSWORD') 
     if ([string]::IsNullOrWhiteSpace($pares[$chave])) { throw "Configuracao incompleta em $arquivo" }
     [Environment]::SetEnvironmentVariable($chave, $pares[$chave], 'Process')
 }
-foreach ($chaveOpcional in 'CW_GOOGLE_CLIENT_ID','CW_GOOGLE_CLIENT_SECRET') {
+foreach ($chaveOpcional in 'CW_GOOGLE_CLIENT_ID','CW_GOOGLE_CLIENT_SECRET','CW_MP_ACCESS_TOKEN','CW_MP_WEBHOOK_SECRET','CW_ENTREGA_SEGREDO') {
     if (-not [string]::IsNullOrWhiteSpace($pares[$chaveOpcional])) {
         [Environment]::SetEnvironmentVariable($chaveOpcional, $pares[$chaveOpcional], 'Process')
     }

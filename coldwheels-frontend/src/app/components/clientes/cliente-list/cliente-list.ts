@@ -1,8 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, catchError, exhaustMap, merge, startWith, timer } from 'rxjs';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -15,7 +17,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 import { ClienteResumo } from '../../../models/cliente.model';
-import { ClienteService } from '../../../services/cliente.service';
+import { ContaPendente, ClienteService } from '../../../services/cliente.service';
 import { SidebarService } from '../../../services/sidebar.service';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 
@@ -41,6 +43,18 @@ import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dial
 })
 export class ClienteList implements OnInit {
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recarregar = new Subject<void>();
+  readonly contasPendentes = signal<ContaPendente[]>([]);
+  readonly erroLista = signal(false);
+  readonly erroContas = signal(false);
+  readonly pendentesFiltrados = computed(() => {
+    if (this.ufSelecionada()) return [];
+    const filtro = this.filtro().trim().toLocaleLowerCase('pt-BR');
+    const contas = this.contasPendentes().filter(c =>
+      c.nome.toLocaleLowerCase('pt-BR').includes(filtro) || c.email.toLocaleLowerCase('pt-BR').includes(filtro));
+    return this.ordenacao() === 'nome_desc' ? contas.reverse() : contas;
+  });
   readonly clientes = signal<ClienteResumo[]>([]);
   readonly filtro = signal('');
   readonly ufSelecionada = signal<string | null>(null);
@@ -126,25 +140,31 @@ export class ClienteList implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.carregarClientes();
+    const atualizacoes = merge(timer(5000, 5000), this.recarregar).pipe(startWith(0));
+    atualizacoes.pipe(
+      exhaustMap(() => this.clienteService.findAll().pipe(catchError(() => {
+        this.erroLista.set(true);
+        return EMPTY;
+      }))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(clientes => {
+      this.erroLista.set(false);
+      this.clientes.set(clientes);
+    });
+    atualizacoes.pipe(
+      exhaustMap(() => this.clienteService.contasPendentes().pipe(catchError(() => {
+        this.erroContas.set(true);
+        return EMPTY;
+      }))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(contas => {
+      this.erroContas.set(false);
+      this.contasPendentes.set(contas);
+    });
   }
 
   carregarClientes(): void {
-    this.clienteService.findAll().subscribe({
-      next: (clientes) => {
-        this.clientes.set(clientes);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.snackBar.open(
-          this.obterMensagemErro(
-            error,
-            'Não foi possível carregar os clientes.'
-          ),
-          'Fechar',
-          { duration: 3000 }
-        );
-      }
-    });
+    this.recarregar.next();
   }
 
   aplicarFiltro(event: Event): void {

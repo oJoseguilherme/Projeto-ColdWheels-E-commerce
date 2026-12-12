@@ -14,6 +14,6 @@ public record PedidoResponseDTO(
     String status,
     List<ItemPedidoResponseDTO> itens,
     DadosEnderecoLoja enderecoEntrega,
-    ValoresCheckout valores, String pagamento
+    ValoresCheckout valores, String pagamento, boolean pixReal
 ) {
 }

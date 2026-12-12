@@ -6,6 +6,11 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import io.github.ojoseguilherme.dto.ClienteRequestDTO;
 import io.github.ojoseguilherme.service.ClienteService;
 import jakarta.inject.Inject;
+import jakarta.annotation.security.RolesAllowed;
+import io.github.ojoseguilherme.model.Cliente;
+import io.github.ojoseguilherme.security.KeycloakAdminService;
+import jakarta.persistence.EntityManager;
+import java.util.HashSet;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -19,6 +24,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 @Path("/clientes")
+@RolesAllowed("ADMIN")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @Tag(
@@ -34,6 +40,26 @@ public class ClienteResource {
     @Operation(summary = "Lista todos os clientes")
     public Response buscarTodos() {
         return Response.ok(service.findAll()).build();
+    }
+
+    @Inject EntityManager entityManager;
+    @Inject KeycloakAdminService keycloak;
+
+    public record ContaPendente(String id, String nome, String email) {}
+
+    @GET
+    @Path("/contas-pendentes")
+    public Response contasPendentes() {
+        var vinculados = new HashSet<>(entityManager.createQuery(
+                "select c.keycloakSubject from " + Cliente.class.getSimpleName() + " c where c.keycloakSubject is not null",
+                String.class).getResultList());
+        keycloak.listarUsuariosPorRole("ADMIN").forEach(usuario -> vinculados.add(usuario.id()));
+        var contas = keycloak.listarUsuariosPorRole("CLIENTE").stream()
+                .filter(usuario -> !vinculados.contains(usuario.id()))
+                .map(usuario -> new ContaPendente(usuario.id(), usuario.nome(), usuario.email()))
+                .sorted(java.util.Comparator.comparing(ContaPendente::nome, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        return Response.ok(contas).header("Cache-Control", "no-store").build();
     }
 
     @GET

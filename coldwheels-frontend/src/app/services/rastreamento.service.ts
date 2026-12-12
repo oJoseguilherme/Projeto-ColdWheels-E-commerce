@@ -15,6 +15,9 @@ export interface RastreamentoEntregaDTO {
   ultimaAtualizacao: string | null;
   concluidoEm: string | null;
   expiraEm: string | null;
+  latitudeDestino: number | null;
+  longitudeDestino: number | null;
+  enderecoDestino: string | null;
 }
 
 export interface LinkEntregadorDTO {
@@ -58,6 +61,14 @@ export class RastreamentoService {
     return this.http.get<RastreamentoEntregaDTO>(`${this.apiUrl}/pedido/${pedidoId}`);
   }
 
+  consultarCodigo(pedidoId: number) {
+    return this.http.get<{ codigo: string }>(`${this.apiUrl}/pedido/${pedidoId}/codigo`);
+  }
+
+  salvarDestino(pedidoId: number, latitude: number, longitude: number) {
+    return this.http.put<RastreamentoEntregaDTO>(`${this.apiUrl}/pedido/${pedidoId}/destino`, { latitude, longitude });
+  }
+
   // Entregador (público via token exclusivo)
   validarTokenEntregador(token: string): Observable<RastreamentoEntregaDTO> {
     return this.http.get<RastreamentoEntregaDTO>(
@@ -75,10 +86,10 @@ export class RastreamentoService {
     );
   }
 
-  concluirEntregaEntregador(token: string): Observable<RastreamentoEntregaDTO> {
+  concluirEntregaEntregador(token: string, codigo: string): Observable<RastreamentoEntregaDTO> {
     return this.http.post<RastreamentoEntregaDTO>(
       `${this.apiUrl}/entregador/${encodeURIComponent(token)}/concluir`,
-      {}
+      { codigo }
     );
   }
 }

@@ -29,7 +29,7 @@ import { StoreTrackingMapComponent } from '../shared/store-tracking-map/store-tr
         </nav>
 
         @if (pedidoId() > 0) {
-          <app-store-tracking-map [pedidoId]="pedidoId()" />
+          <app-store-tracking-map [pedidoId]="pedidoId()" [mostrarCodigo]="true" />
         } @else {
           <section class="cw-invalid">
             <mat-icon>error_outline</mat-icon>

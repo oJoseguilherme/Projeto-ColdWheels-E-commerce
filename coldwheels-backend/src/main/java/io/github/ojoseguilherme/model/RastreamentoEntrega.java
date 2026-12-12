@@ -12,6 +12,13 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "rastreamento_entrega")
 public class RastreamentoEntrega extends DefaultEntity {
+    @jakarta.persistence.Column(name = "tentativas_codigo")
+    private Integer tentativasCodigo;
+
+    public int getTentativasCodigo() { return tentativasCodigo == null ? 0 : tentativasCodigo; }
+    public void zerarTentativasCodigo() { tentativasCodigo = 0; }
+    public void registrarTentativaCodigo() { tentativasCodigo = getTentativasCodigo() + 1; }
+
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "id_pedido", nullable = false, unique = true)

@@ -36,6 +36,7 @@ export interface Pedido {
   quantiaTotal: number;
   status: StatusPedido;
   pagamento?: FormaPagamento | null;
+  pixReal?: boolean;
   itens?: ItemPedidoDTO[];
 }
 

@@ -72,6 +72,20 @@
     }
   </section>
 
+  @if (erroLista() || erroContas()) {
+    <p role="status">Alguns cadastros estão indisponíveis. A atualização será tentada novamente.</p>
+  }
+  @if (pendentesFiltrados().length) {
+    <section aria-label="Contas com cadastro incompleto">
+      <h2>Contas com cadastro incompleto ({{ pendentesFiltrados().length }})</h2>
+      <ul>
+        @for (conta of pendentesFiltrados(); track conta.id) {
+          <li><strong>{{ conta.nome }}</strong> · {{ conta.email }}</li>
+        }
+      </ul>
+    </section>
+  }
+
   <!-- TABELA LISTADA DE CLIENTES (ESTILO ABA PEDIDOS) -->
   <mat-card class="table-card">
     <mat-card-content>

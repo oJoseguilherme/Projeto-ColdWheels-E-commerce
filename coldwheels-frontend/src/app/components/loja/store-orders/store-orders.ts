@@ -202,7 +202,7 @@ import { catchError, of } from 'rxjs';
               <div class="cw-box">
                 <h2>Rastreamento da entrega</h2>
                 @if (pedidoRealIdSelecionado(); as realId) {
-                  <app-store-tracking-map [pedidoId]="realId" />
+                  <app-store-tracking-map [pedidoId]="realId" [mostrarCodigo]="true" />
                 }
                 <p class="cw-track-code">
                   Código: <strong>{{ ped.codigoRastreio }}</strong> · Previsão: {{ ped.previsaoEntrega }}
@@ -287,11 +287,16 @@ import { catchError, of } from 'rxjs';
                     <div>
                       <strong>{{ pr.numeroPedido }}</strong>
                       <small>{{ statusPedidoApi[pr.status] }} · {{ pr.itensTotais }} item(ns) · {{ formatar(pr.quantiaTotal) }}</small>
-                      @if (pr.pagamento) { <small>{{ nomesPagamento[pr.pagamento] }} · demonstração</small> }
+                      @if (pr.pagamento) { <small>{{ nomesPagamento[pr.pagamento] }}{{ pr.pixReal ? '' : ' · demonstração' }}</small> }
                     </div>
-                    @if (pr.status === 'ENVIADO' || pr.status === 'ENTREGUE') {
+                    @if (pr.pixReal && pr.status === 'PENDENTE') {
+                      <a routerLink="/loja/checkout" [queryParams]="{ pix: pr.id }" class="cw-btn-pri">
+                        <mat-icon>pix</mat-icon> Pagar com Pix
+                      </a>
+                    }
+                    @if (pr.status === 'PAGO' || pr.status === 'ENVIADO' || pr.status === 'ENTREGUE') {
                       <a [routerLink]="['/rastrear', pr.id]" class="cw-btn-pri">
-                        <mat-icon>map</mat-icon> Rastrear entrega
+                        <mat-icon>map</mat-icon> {{ pr.status === 'PAGO' ? 'Marcar destino' : 'Rastrear entrega' }}
                       </a>
                     }
                   </article>

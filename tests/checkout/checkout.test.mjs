@@ -90,7 +90,7 @@ test('OTP pelo Mailpit, endereços por titular, reserva concorrente e estorno ú
   const p = await criarPista(1);
   const item = { tipoProduto: 'PISTA', idProduto: p.id, quantidade: 1 };
   const pedido = { tentativa: randomUUID(), enderecoId: endereco.id, modalidade: 'expresso',
-    cupom: 'COLD10', pagamento: 'PIX', totalEsperado: 64.99, itens: [item] };
+    cupom: 'COLD10', pagamento: 'BOLETO', totalEsperado: 64.99, itens: [item] };
   const criar = (token, body) => requisicao('POST', '/pedidos/meus', token, body);
   assert.equal((await criar(b, pedido)).status, 404);
   assert.equal((await criar(a, { ...pedido, totalEsperado: 1 })).status, 400);

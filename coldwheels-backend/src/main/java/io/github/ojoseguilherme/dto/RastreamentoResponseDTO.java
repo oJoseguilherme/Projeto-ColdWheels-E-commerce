@@ -11,6 +11,9 @@ public record RastreamentoResponseDTO(
         Double precisaoMetros,
         String ultimaAtualizacao,
         String concluidoEm,
+        Double latitudeDestino,
+        Double longitudeDestino,
+        String enderecoDestino,
         String expiraEm
 ) {
 }

@@ -435,30 +435,28 @@ public class KeycloakAdminService {
 
     public List<UsuarioKeycloak> listarUsuariosPorRole(String role) {
         String adminToken = obterTokenServico();
-        HttpResponse<String> resp = sendGet(adminBase() + "/roles/" + urlEncode(role) + "/users?max=200", adminToken);
-        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw erro(502, "Não foi possível consultar usuários no Keycloak.");
-        }
-        try {
-            JsonNode arr = objectMapper.readTree(resp.body());
-            List<UsuarioKeycloak> lista = new ArrayList<>();
-            if (arr.isArray()) {
+        List<UsuarioKeycloak> lista = new ArrayList<>();
+        final int tamanhoPagina = 100;
+        for (int inicio = 0; ; inicio += tamanhoPagina) {
+            HttpResponse<String> resp = sendGet(adminBase() + "/roles/" + urlEncode(role)
+                    + "/users?first=" + inicio + "&max=" + tamanhoPagina, adminToken);
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw erro(502, "Não foi possível consultar usuários no Keycloak.");
+            }
+            try {
+                JsonNode arr = objectMapper.readTree(resp.body());
+                if (!arr.isArray()) throw erro(502, "Resposta de usuários inválida no Keycloak.");
                 for (JsonNode u : arr) {
                     String id = u.path("id").asText("");
                     String email = u.path("email").asText(u.path("username").asText(""));
-                    String first = u.path("firstName").asText("");
-                    String last = u.path("lastName").asText("");
-                    String nome = (first + " " + last).trim();
-                    if (nome.isBlank()) {
-                        nome = email;
-                    }
-                    boolean enabled = u.path("enabled").asBoolean(true);
-                    lista.add(new UsuarioKeycloak(id, nome, email, enabled, List.of(role)));
+                    String nome = (u.path("firstName").asText("") + " " + u.path("lastName").asText("")).trim();
+                    lista.add(new UsuarioKeycloak(id, nome.isBlank() ? email : nome, email,
+                            u.path("enabled").asBoolean(true), List.of(role)));
                 }
+                if (arr.size() < tamanhoPagina) return lista;
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw erro(502, "Erro ao processar lista de usuários do Keycloak.");
             }
-            return lista;
-        } catch (Exception e) {
-            throw erro(500, "Erro ao processar lista de usuários do Keycloak.");
         }
     }
 
