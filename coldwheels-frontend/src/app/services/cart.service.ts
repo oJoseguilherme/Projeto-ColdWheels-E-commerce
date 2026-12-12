@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { ArmazenamentoConta } from './armazenamento-conta.service';
 
 export interface ItemCarrinhoLoja {
   id: number;
@@ -11,15 +12,20 @@ export interface ItemCarrinhoLoja {
   subtitulo?: string;
 }
 
-const CART_STORAGE_KEY = 'coldwheels_store_cart';
+const CARRINHO = 'carrinho';
 
 @Injectable({
   providedIn: 'root'
 })
 export class CartService {
-  private readonly _itens = signal<ItemCarrinhoLoja[]>(this.carregar());
+  private readonly armazenamento = inject(ArmazenamentoConta);
+  private readonly _itens = this.armazenamento.estado<ItemCarrinhoLoja[]>(CARRINHO, () => []);
+  private readonly visitanteImportado = signal(false);
+  readonly podeImportarVisitante = computed(() => this.armazenamento.titular() !== null
+    && !this.visitanteImportado()
+    && this.armazenamento.ler<ItemCarrinhoLoja[]>(CARRINHO, null, () => []).length > 0);
 
-  readonly itens = this._itens.asReadonly();
+  readonly itens = computed(() => this._itens());
   readonly totalItens = computed(() =>
     this._itens().reduce((acc, item) => acc + item.quantidade, 0)
   );
@@ -38,7 +44,7 @@ export class CartService {
     }
 
     this._itens.set(lista);
-    this.salvar(lista);
+    if (this.armazenamento.titular() === null) this.visitanteImportado.set(false);
   }
 
   alterarQuantidade(id: number, tipo: 'CARRINHO' | 'PISTA', delta: number): void {
@@ -51,36 +57,22 @@ export class CartService {
       .filter((item) => item.quantidade > 0);
 
     this._itens.set(lista);
-    this.salvar(lista);
   }
 
   remover(id: number, tipo: 'CARRINHO' | 'PISTA'): void {
     const lista = this._itens().filter((item) => !(item.id === id && item.tipo === tipo));
     this._itens.set(lista);
-    this.salvar(lista);
   }
 
   limpar(): void {
     this._itens.set([]);
-    this.salvar([]);
   }
 
-  private carregar(): ItemCarrinhoLoja[] {
-    if (typeof localStorage === 'undefined') return [];
-    try {
-      const raw = localStorage.getItem(CART_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as ItemCarrinhoLoja[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  private salvar(itens: ItemCarrinhoLoja[]): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(itens));
-    } catch {
-      // ignora erro de quota
-    }
+  importarCarrinhoVisitante(): void {
+    if (!this.podeImportarVisitante()) return;
+    const itens = this.armazenamento.ler<ItemCarrinhoLoja[]>(CARRINHO, null, () => []);
+    for (const { quantidade, ...produto } of itens) this.adicionar(produto, quantidade);
+    this.armazenamento.gravar(CARRINHO, null, []);
+    this.visitanteImportado.set(true);
   }
 }

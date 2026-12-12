@@ -15,6 +15,12 @@ public class PerfilUsuario extends PanacheEntity {
     @Column(length = 160)
     public String nomeCompleto;
 
+    @Column(name = "foto_perfil_url", length = 2048)
+    public String fotoPerfilUrl;
+
+    @Column(name = "google_perfil_revisado")
+    public Boolean googlePerfilRevisado;
+
     @Column(length = 20)
     public String cpf;
 

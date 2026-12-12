@@ -123,7 +123,11 @@
         <div class="cw-account-wrap">
           @if (auth.autenticado()) {
             <button type="button" class="cw-user-logged" (click)="menuContaAberto.set(!menuContaAberto())">
-              <span class="cw-avatar">{{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }}</span>
+              <span class="cw-avatar">
+                @if (auth.usuarioAtual()?.fotoPerfilUrl; as foto) {
+                  <img [src]="foto" alt="" referrerpolicy="no-referrer" width="32" height="32" />
+                } @else { {{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }} }
+              </span>
               <span class="cw-user-name">{{ auth.usuarioAtual()?.nome }}</span>
               <mat-icon style="font-size:18px;width:18px;height:18px;">expand_more</mat-icon>
             </button>

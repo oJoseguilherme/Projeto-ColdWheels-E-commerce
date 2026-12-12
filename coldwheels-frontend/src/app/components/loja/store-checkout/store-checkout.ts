@@ -755,6 +755,7 @@ export class StoreCheckoutComponent implements OnInit {
     }
 
 
+    const titular = this.auth.sessao().subject;
     this.processando.set(true);
     this.pedidoService
       .criarMeuPedido({
@@ -772,6 +773,7 @@ export class StoreCheckoutComponent implements OnInit {
       })
       .subscribe({
         next: (pedidoReal) => {
+          if (titular !== this.auth.sessao().subject) return;
           this.pedidoCriado.set(pedidoReal);
           this.cart.limpar();
           this.consumer.removerCupom();
@@ -779,6 +781,7 @@ export class StoreCheckoutComponent implements OnInit {
           this.ui.mostrarToast(`Pedido ${pedidoReal.numeroPedido} registrado no sistema!`, 'sucesso');
         },
         error: (err) => {
+          if (titular !== this.auth.sessao().subject) return;
           this.processando.set(false);
           this.ui.mostrarToast(
             err?.error?.message || 'Não foi possível registrar o pedido no servidor. Tente novamente.',

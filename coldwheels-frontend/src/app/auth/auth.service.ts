@@ -1,7 +1,7 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, firstValueFrom, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
+import { catchError, finalize, firstValueFrom, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
 import { Cliente, ClienteRequest } from '../models/cliente.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -14,6 +14,7 @@ export interface Sessao {
   email: string;
   roles: string[];
   cadastroCompleto: boolean;
+  fotoPerfilUrl?: string | null;
 }
 
 export interface AuthResponse {
@@ -30,6 +31,24 @@ export interface Desafio2FAResponse {
 }
 
 export type AuthResultado = AuthResponse | Desafio2FAResponse;
+
+export interface GoogleRevisao {
+  id: string;
+  conta: string;
+  nomeAtual: string;
+  fotoAtual?: string;
+  nomeGoogle: string;
+  fotoGoogle?: string;
+}
+
+export interface GoogleRetorno {
+  estado: string;
+  verificador: string;
+  vincular: boolean;
+  retorno: string | null;
+}
+
+const GOOGLE_STORAGE_KEY = 'coldwheels_google_fluxo';
 
 interface StoredTokens {
   accessToken: string;
@@ -91,6 +110,11 @@ export class AuthService {
     return this.lerStorage()?.accessToken ?? null;
   }
 
+  credenciaisDaRequisicao(): { token: string | null; titular: string | null } {
+    const atual = this.lerStorage();
+    return { token: atual?.accessToken ?? null, titular: atual?.sessao?.subject || null };
+  }
+
   getRefreshToken(): string | null {
     return this.lerStorage()?.refreshToken ?? null;
   }
@@ -147,58 +171,62 @@ export class AuthService {
     );
   }
 
-  async iniciarLoginGoogle(): Promise<void> {
+  async iniciarLoginGoogle(vincular = false): Promise<void> {
     if (typeof window === 'undefined' || !window.crypto?.subtle) {
-      throw new Error('Seu navegador não suporta PKCE/WebCrypto em contexto seguro.');
+      throw new Error('Abra o ColdWheels por HTTPS ou localhost para usar o Google.');
     }
-    const codeVerifier = this.gerarStringAleatoria(48);
-    const state = this.gerarStringAleatoria(24);
-    const codeChallenge = await this.gerarCodeChallenge(codeVerifier);
+
+    if (vincular && !(await firstValueFrom(this.carregar())).autenticado) {
+      throw new Error('Entre na sua conta ColdWheels para vincular o Google.');
+    }
+    const verificador = this.gerarStringAleatoria(48);
+    const estado = this.gerarStringAleatoria(24);
+    const desafio = await this.gerarCodeChallenge(verificador);
     const redirectUri = `${window.location.origin}/auth/callback`;
-
-    sessionStorage.setItem('cw_google_pkce_verifier', codeVerifier);
-    sessionStorage.setItem('cw_google_pkce_state', state);
-    sessionStorage.setItem('cw_google_pkce_redirect', redirectUri);
-    if (this.urlRetorno) {
-      sessionStorage.setItem('cw_google_return_url', this.urlRetorno);
-    }
-
-    const params = new HttpParams()
-      .set('codeChallenge', codeChallenge)
-      .set('state', state)
-      .set('redirectUri', redirectUri);
-
-    const res = await firstValueFrom(
-      this.http.get<{ url: string; configurado: boolean }>(API + '/auth/google/url', { params })
+    const retorno = vincular ? '/minha-conta/seguranca' : this.urlRetorno;
+    const { url } = await firstValueFrom(
+      this.http.post<{ url: string }>(API + '/auth/google/iniciar', { desafio, estado, redirectUri, vincular })
     );
-    window.location.href = res.url;
+    sessionStorage.setItem(GOOGLE_STORAGE_KEY, JSON.stringify({ estado, verificador, vincular, retorno }));
+    window.location.assign(url);
   }
 
-  concluirLoginGoogle(code: string, state: string) {
-    if (typeof sessionStorage === 'undefined') {
-      return throwError(() => new Error('Sessão de navegador indisponível.'));
+  receberRetornoGoogle(estado: string | null): GoogleRetorno {
+    const salvo = sessionStorage.getItem(GOOGLE_STORAGE_KEY);
+    if (!salvo) throw new Error('Esta autorização expirou. Inicie novamente com o Google.');
+    const fluxo = JSON.parse(salvo) as GoogleRetorno;
+    if (!estado || fluxo.estado !== estado) {
+      throw new Error('Retorno do Google inválido. Inicie novamente.');
     }
-    const expectedState = sessionStorage.getItem('cw_google_pkce_state');
-    const codeVerifier = sessionStorage.getItem('cw_google_pkce_verifier');
-    const redirectUri = sessionStorage.getItem('cw_google_pkce_redirect') || `${window.location.origin}/auth/callback`;
+    sessionStorage.removeItem(GOOGLE_STORAGE_KEY);
+    return fluxo;
+  }
 
-    sessionStorage.removeItem('cw_google_pkce_state');
-    sessionStorage.removeItem('cw_google_pkce_verifier');
-    sessionStorage.removeItem('cw_google_pkce_redirect');
+  concluirLoginGoogle(code: string, fluxo: GoogleRetorno) {
+    return this.http.post<AuthResponse | GoogleRevisao>(API + '/auth/google/callback', {
+      code, codeVerifier: fluxo.verificador, estado: fluxo.estado, vincular: fluxo.vincular
+    }).pipe(tap(res => {
+      if ('accessToken' in res) this.aplicarAutenticacao(res);
+    }));
+  }
 
-    if (!expectedState || !codeVerifier || expectedState !== state) {
-      return throwError(() => new Error('Validação de segurança (state/PKCE) inválida. Tente entrar novamente.'));
-    }
+  confirmarPerfilGoogle(id: string, fluxo: GoogleRetorno, usarDadosGoogle: boolean) {
+    return this.http.post<AuthResponse | Sessao>(API + '/auth/google/confirmar', {
+      id, codeVerifier: fluxo.verificador, vincular: fluxo.vincular, usarDadosGoogle
+    }).pipe(tap(res => {
+      if ('accessToken' in res) {
+        this.aplicarAutenticacao(res);
+      } else if (this.sessao().subject === res.subject) {
+        this.sessao.set(res);
+        this.atualizarSessaoStorage(res);
+      }
+    }));
+  }
 
-    const retornoSalvo = sessionStorage.getItem('cw_google_return_url');
-    if (retornoSalvo) {
-      this.urlRetorno = retornoSalvo;
-      sessionStorage.removeItem('cw_google_return_url');
-    }
-
-    return this.http
-      .post<AuthResponse>(API + '/auth/google/callback', { code, codeVerifier, redirectUri })
-      .pipe(tap((res) => this.aplicarAutenticacao(res)));
+  cancelarPerfilGoogle(id: string, fluxo: GoogleRetorno) {
+    return this.http.post<void>(API + '/auth/google/cancelar', {
+      id, codeVerifier: fluxo.verificador, vincular: fluxo.vincular, usarDadosGoogle: false
+    });
   }
 
   private gerarStringAleatoria(bytesLen: number): string {
@@ -263,7 +291,8 @@ export class AuthService {
   }
 
   carregar() {
-    if (!this.getAccessToken()) {
+    const token = this.getAccessToken();
+    if (!token) {
       if (this.getRefreshToken()) {
         return this.renovarSessao().pipe(
           map((res) => res?.sessao ?? visitante)
@@ -275,6 +304,7 @@ export class AuthService {
     }
     return this.http.get<Sessao>(API + '/auth/me').pipe(
       switchMap((s) => {
+        if (token !== this.getAccessToken()) return of(this.sessao());
         if (s.autenticado) {
           this.sessao.set(s);
           this.atualizarSessaoStorage(s);
@@ -289,6 +319,7 @@ export class AuthService {
         );
       }),
       catchError((error: HttpErrorResponse) => {
+        if (token !== this.getAccessToken()) return of(this.sessao());
         if (error.status === 401) {
           return this.renovarSessao().pipe(
             map((res) => {

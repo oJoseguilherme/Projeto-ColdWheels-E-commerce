@@ -48,7 +48,11 @@ type AbaConta =
           <!-- Menu lateral da conta -->
           <aside class="cw-acc-sidebar">
             <div class="cw-acc-user">
-              <span class="cw-acc-avatar">{{ nomePerfil.charAt(0) || 'C' }}</span>
+              <span class="cw-acc-avatar">
+                @if (auth.usuarioAtual()?.fotoPerfilUrl; as foto) {
+                  <img [src]="foto" alt="" referrerpolicy="no-referrer" />
+                } @else { {{ nomePerfil.charAt(0) || 'C' }} }
+              </span>
               <div>
                 <strong>{{ nomePerfil || 'Cliente ColdWheels' }}</strong>
                 <small>{{ emailPerfil || 'cliente@coldwheels.local' }}</small>
@@ -517,6 +521,15 @@ type AbaConta =
               }
 
               @case ('seguranca') {
+                @if (!auth.admin()) {
+                  <section class="cw-google-account">
+                    <h2>Conta Google</h2>
+                    <p>Vincule uma conta Google para usá-la no próximo login. Você escolhe se quer usar o nome e a foto na loja.</p>
+                    <button type="button" class="cw-btn-sec" [disabled]="abrindoGoogle()" (click)="vincularGoogle()">
+                      Vincular ou revisar conta Google
+                    </button>
+                  </section>
+                }
                 <h1>Privacidade e segurança da conta</h1>
                 <div class="cw-form-box">
                   <h3>Sessão e autenticação</h3>
@@ -561,6 +574,9 @@ type AbaConta =
       position: sticky; top: 88px;
     }
     .cw-acc-user { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; margin-bottom: 12px; }
+    .cw-google-account { padding: 16px; border: 1px solid #d4e2ee; border-radius: 12px; margin-block: 14px; }
+    .cw-acc-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
     .cw-acc-avatar {
       width: 44px; height: 44px; border-radius: 50%; background: #0284c7; color: #fff;
       display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem;
@@ -1039,7 +1055,7 @@ export class StoreAccountComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly enderecos = inject(EnderecosLojaService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly perfilService = inject(PerfilService);
   readonly consumer = inject(StoreConsumerService);
   private readonly ui = inject(StoreUiService);
@@ -1097,6 +1113,19 @@ export class StoreAccountComponent implements OnInit {
   };
 
   prefCom = { ...this.consumer.preferenciasComunicacao() };
+
+  readonly abrindoGoogle = signal(false);
+
+  async vincularGoogle(): Promise<void> {
+    this.abrindoGoogle.set(true);
+    try {
+      await this.auth.iniciarLoginGoogle(true);
+    } catch (e) {
+      const erro = e as HttpErrorResponse;
+      this.ui.mostrarToast(erro.error?.message || 'Não foi possível abrir o vínculo com Google.', 'erro');
+      this.abrindoGoogle.set(false);
+    }
+  }
 
   ngOnInit(): void {
     void this.enderecos.carregar().catch(() => this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'));

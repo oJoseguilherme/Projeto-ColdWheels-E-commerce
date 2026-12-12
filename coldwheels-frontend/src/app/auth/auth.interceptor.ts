@@ -11,7 +11,10 @@ export const sessaoInterceptor: HttpInterceptorFn = (req, next) => {
   const ehRefreshOuLogout = req.url === API + '/auth/refresh' || req.url === API + '/auth/logout';
   const auth = inject(AuthService);
   const router = inject(Router);
-  const token = ehRotaEntregador || ehRefreshOuLogout ? null : auth.getAccessToken();
+  const titular = auth.sessao().subject || null;
+  const credenciais = auth.credenciaisDaRequisicao();
+  const token = ehRotaEntregador || ehRefreshOuLogout || titular !== credenciais.titular
+    ? null : credenciais.token;
 
   const headers: Record<string, string> = {
     'X-ColdWheels-Request': '1',
@@ -33,12 +36,13 @@ export const sessaoInterceptor: HttpInterceptorFn = (req, next) => {
         req.url === API + '/auth/registrar' ||
         req.url.startsWith(API + '/auth/google/');
 
-      if (!ehAuthPublico) {
+      if (!ehAuthPublico && titular === (auth.sessao().subject || null)) {
         if (error.status === 401) {
           if (auth.getRefreshToken()) {
             return auth.renovarSessao().pipe(
               switchMap((res) => {
-                if (res?.accessToken) {
+                if (titular !== (auth.sessao().subject || null)) return throwError(() => error);
+                if (res?.accessToken && (res.sessao.subject || null) === titular) {
                   const retryReq = req.clone({
                     setHeaders: {
                       ...headers,

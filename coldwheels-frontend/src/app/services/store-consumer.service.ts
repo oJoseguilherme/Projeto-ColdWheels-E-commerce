@@ -4,6 +4,7 @@ import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 import { Carrinho } from '../models/carrinho.model';
 import { Categoria } from '../models/categoria.model';
 import { Pista } from '../models/pista.model';
+import { ArmazenamentoConta } from './armazenamento-conta.service';
 import { CarrinhoFotoService } from './carrinho-foto.service';
 import { CarrinhoService } from './carrinho.service';
 import { CategoriaService } from './categoria.service';
@@ -200,16 +201,6 @@ const CUPONS_DISPONIVEIS: CupomDesconto[] = [
   { codigo: 'FRETEGRATIS', descricao: 'Frete grátis em qualquer modalidade', freteGratis: true }
 ];
 
-const KEY_FAVS = 'cw_consumer_favoritos';
-const KEY_RECENTES = 'cw_consumer_recentes';
-const KEY_CARTOES = 'cw_consumer_cartoes';
-const KEY_PEDIDOS = 'cw_consumer_pedidos';
-const KEY_POSVENDA = 'cw_consumer_posvenda';
-const KEY_AVALIACOES = 'cw_consumer_avaliacoes';
-const KEY_NOTIFS = 'cw_consumer_notificacoes';
-const KEY_PREF_COM = 'cw_consumer_pref_com';
-const KEY_PREF_COOKIES = 'cw_consumer_pref_cookies';
-
 function slugify(texto: string): string {
   return texto
     .normalize('NFD')
@@ -221,6 +212,7 @@ function slugify(texto: string): string {
 
 @Injectable({ providedIn: 'root' })
 export class StoreConsumerService {
+  private readonly armazenamento = inject(ArmazenamentoConta);
   private readonly carrinhoService = inject(CarrinhoService);
   private readonly pistaService = inject(PistaService);
   private readonly categoriaService = inject(CategoriaService);
@@ -232,37 +224,22 @@ export class StoreConsumerService {
   readonly catalogoCarregado = signal(false);
   readonly carregandoCatalogo = signal(false);
 
-  readonly favoritosKeys = signal<string[]>(this.ler(KEY_FAVS, ['carro-1', 'pista-1']));
-  readonly recentesKeys = signal<string[]>(this.ler(KEY_RECENTES, []));
-  readonly cupomAtivo = signal<CupomDesconto | null>(null);
-  readonly cepFrete = signal<string>('');
-  readonly freteSelecionado = signal<OpcaoFrete | null>(null);
-
-  constructor() {
-    // A lista antiga não contém o identificador da conta que a criou.
-    if (typeof localStorage !== 'undefined') localStorage.removeItem('cw_consumer_enderecos');
-  }
-  readonly cartoes = signal<CartaoSalvoSimulado[]>(this.ler(KEY_CARTOES, this.cartoesIniciais()));
-  readonly pedidos = signal<PedidoCliente[]>(this.ler(KEY_PEDIDOS, this.pedidosIniciais()));
-  readonly solicitacoes = signal<SolicitacaoPosVenda[]>(this.ler(KEY_POSVENDA, this.solicitacoesIniciais()));
-  readonly avaliacoes = signal<AvaliacaoProduto[]>(this.ler(KEY_AVALIACOES, this.avaliacoesIniciais()));
-  readonly notificacoes = signal<NotificacaoCliente[]>(this.ler(KEY_NOTIFS, this.notificacoesIniciais()));
-  readonly preferenciasComunicacao = signal<PreferenciasComunicacao>(
-    this.ler(KEY_PREF_COM, {
-      emailOfertas: true,
-      emailPedidos: true,
-      whatsappPedidos: true,
-      pushNovidades: false
-    })
-  );
-  readonly preferenciasCookies = signal<PreferenciasCookies>(
-    this.ler(KEY_PREF_COOKIES, {
-      essenciais: true,
-      desempenho: true,
-      personalizacao: true,
-      marketing: false
-    })
-  );
+  readonly favoritosKeys = this.armazenamento.estado<string[]>('favoritos', () => []);
+  readonly recentesKeys = this.armazenamento.estado<string[]>('recentes', () => []);
+  readonly cupomAtivo = this.armazenamento.estado<CupomDesconto | null>('cupom', () => null, false);
+  readonly cepFrete = this.armazenamento.estado('cep-frete', () => '', false);
+  readonly freteSelecionado = this.armazenamento.estado<OpcaoFrete | null>('frete', () => null, false);
+  readonly cartoes = this.armazenamento.estado<CartaoSalvoSimulado[]>('cartoes-simulados', () => []);
+  readonly pedidos = this.armazenamento.estado<PedidoCliente[]>('pedidos-simulados', () => []);
+  readonly solicitacoes = this.armazenamento.estado<SolicitacaoPosVenda[]>('solicitacoes', () => []);
+  readonly avaliacoes = this.armazenamento.estado<AvaliacaoProduto[]>('avaliacoes', () => this.avaliacoesIniciais());
+  readonly notificacoes = this.armazenamento.estado<NotificacaoCliente[]>('notificacoes', () => []);
+  readonly preferenciasComunicacao = this.armazenamento.estado<PreferenciasComunicacao>('comunicacao', () => ({
+    emailOfertas: true, emailPedidos: true, whatsappPedidos: true, pushNovidades: false
+  }));
+  readonly preferenciasCookies = this.armazenamento.estado<PreferenciasCookies>('cookies', () => ({
+    essenciais: true, desempenho: true, personalizacao: true, marketing: false
+  }));
 
   readonly totalNotificacoesNaoLidas = computed(
     () => this.notificacoes().filter((n) => !n.lida).length
@@ -390,7 +367,6 @@ export class StoreConsumerService {
       ? this.favoritosKeys().filter((k) => k !== key)
       : [key, ...this.favoritosKeys()];
     this.favoritosKeys.set(nova);
-    this.salvar(KEY_FAVS, nova);
     return !existe;
   }
 
@@ -398,7 +374,6 @@ export class StoreConsumerService {
     const key = `${tipoSlug}-${id}`;
     const nova = [key, ...this.recentesKeys().filter((k) => k !== key)].slice(0, 16);
     this.recentesKeys.set(nova);
-    this.salvar(KEY_RECENTES, nova);
   }
 
   aplicarCupom(codigo: string): { ok: boolean; mensagem: string } {
@@ -451,13 +426,11 @@ export class StoreConsumerService {
     };
     const lista = [novo, ...this.cartoes()];
     this.cartoes.set(lista);
-    this.salvar(KEY_CARTOES, lista);
   }
 
   removerCartao(id: string): void {
     const lista = this.cartoes().filter((c) => c.id !== id);
     this.cartoes.set(lista);
-    this.salvar(KEY_CARTOES, lista);
   }
 
   // Pedidos
@@ -513,7 +486,6 @@ export class StoreConsumerService {
 
     const lista = [novo, ...this.pedidos()];
     this.pedidos.set(lista);
-    this.salvar(KEY_PEDIDOS, lista);
     this.adicionarNotificacao({
       titulo: `Pedido ${novo.numero} criado`,
       mensagem: `Status atual: ${STATUS_PEDIDO_INFO[novo.status].label}.`,
@@ -552,7 +524,6 @@ export class StoreConsumerService {
       };
     });
     this.pedidos.set(lista);
-    this.salvar(KEY_PEDIDOS, lista);
   }
 
   // Pós-venda
@@ -574,7 +545,6 @@ export class StoreConsumerService {
     };
     const lista = [nova, ...this.solicitacoes()];
     this.solicitacoes.set(lista);
-    this.salvar(KEY_POSVENDA, lista);
     if (dados.tipo === 'CANCELAMENTO') {
       this.atualizarStatusPedido(dados.pedidoId, 'CANCELADO', `Cancelamento solicitado (${nova.protocolo}).`);
     }
@@ -597,7 +567,6 @@ export class StoreConsumerService {
     };
     const lista = [nova, ...this.avaliacoes()];
     this.avaliacoes.set(lista);
-    this.salvar(KEY_AVALIACOES, lista);
   }
 
   // Notificações e Preferências
@@ -610,180 +579,24 @@ export class StoreConsumerService {
     };
     const lista = [nova, ...this.notificacoes()];
     this.notificacoes.set(lista);
-    this.salvar(KEY_NOTIFS, lista);
   }
 
   marcarNotificacaoLida(id: string): void {
     const lista = this.notificacoes().map((n) => (n.id === id ? { ...n, lida: true } : n));
     this.notificacoes.set(lista);
-    this.salvar(KEY_NOTIFS, lista);
   }
 
   marcarTodasNotificacoesLidas(): void {
     const lista = this.notificacoes().map((n) => ({ ...n, lida: true }));
     this.notificacoes.set(lista);
-    this.salvar(KEY_NOTIFS, lista);
   }
 
   salvarPreferenciasComunicacao(prefs: PreferenciasComunicacao): void {
     this.preferenciasComunicacao.set(prefs);
-    this.salvar(KEY_PREF_COM, prefs);
   }
 
   salvarPreferenciasCookies(prefs: PreferenciasCookies): void {
     this.preferenciasCookies.set({ ...prefs, essenciais: true });
-    this.salvar(KEY_PREF_COOKIES, { ...prefs, essenciais: true });
-  }
-
-  private ler<T>(chave: string, fallback: T): T {
-    if (typeof localStorage === 'undefined') return fallback;
-    try {
-      const raw = localStorage.getItem(chave);
-      return raw ? (JSON.parse(raw) as T) : fallback;
-    } catch {
-      return fallback;
-    }
-  }
-
-  private salvar(chave: string, valor: unknown): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(chave, JSON.stringify(valor));
-    } catch {
-      // ignora quota
-    }
-  }
-
-  private enderecosIniciais(): EnderecoCliente[] {
-    return [
-      {
-        id: 'end-1',
-        apelido: 'Casa',
-        destinatario: 'Cliente ColdWheels',
-        cep: '77001-090',
-        logradouro: 'Quadra 108 Norte, Alameda 10',
-        numero: '24',
-        complemento: 'Casa 02',
-        bairro: 'Plano Diretor Norte',
-        cidade: 'Palmas',
-        uf: 'TO',
-        padrao: true
-      },
-      {
-        id: 'end-2',
-        apelido: 'Trabalho',
-        destinatario: 'Cliente ColdWheels',
-        cep: '77020-020',
-        logradouro: 'Av. JK, Bloco B',
-        numero: '410',
-        complemento: 'Sala 305',
-        bairro: 'Centro',
-        cidade: 'Palmas',
-        uf: 'TO',
-        padrao: false
-      }
-    ];
-  }
-
-  private cartoesIniciais(): CartaoSalvoSimulado[] {
-    return [
-      {
-        id: 'card-1',
-        bandeira: 'Mastercard',
-        ultimosDigitos: '4821',
-        titular: 'CLIENTE COLDWHEELS',
-        validade: '09/2029',
-        padrao: true
-      }
-    ];
-  }
-
-  private pedidosIniciais(): PedidoCliente[] {
-    const end = this.enderecosIniciais()[0];
-    const baseItemCarro: ItemPedidoCliente = {
-      id: 1,
-      tipo: 'CARRINHO',
-      tipoSlug: 'carro',
-      nome: 'Porsche 930 RWB Ice Edition',
-      imagemUrl: '/assets/showcase/carro-porsche.png',
-      quantidade: 1,
-      precoUnitario: 149.9
-    };
-    const baseItemPista: ItemPedidoCliente = {
-      id: 1,
-      tipo: 'PISTA',
-      tipoSlug: 'pista',
-      nome: 'Pista Loop Campeonato Glacial',
-      imagemUrl: '/assets/showcase/pista-loop.png',
-      quantidade: 1,
-      precoUnitario: 289.9
-    };
-
-    const modelos: { num: string; data: string; status: StatusPedido; pg: 'PIX' | 'CARTAO' | 'BOLETO'; itens: ItemPedidoCliente[] }[] = [
-      { num: 'CW-2026-90124', data: '11/12/2026 09:40', status: 'SAIU_PARA_ENTREGA', pg: 'PIX', itens: [baseItemCarro, baseItemPista] },
-      { num: 'CW-2026-89811', data: '09/12/2026 18:15', status: 'ENTREGUE', pg: 'CARTAO', itens: [baseItemCarro] },
-      { num: 'CW-2026-89702', data: '08/12/2026 14:22', status: 'AGUARDANDO_PAGAMENTO', pg: 'BOLETO', itens: [baseItemPista] },
-      { num: 'CW-2026-89650', data: '07/12/2026 11:05', status: 'EM_TRANSPORTE', pg: 'CARTAO', itens: [baseItemCarro] },
-      { num: 'CW-2026-89510', data: '06/12/2026 16:40', status: 'EM_PREPARACAO', pg: 'PIX', itens: [baseItemPista] },
-      { num: 'CW-2026-89401', data: '05/12/2026 10:12', status: 'PAGAMENTO_APROVADO', pg: 'PIX', itens: [baseItemCarro] },
-      { num: 'CW-2026-89320', data: '03/12/2026 13:55', status: 'ENVIADO', pg: 'CARTAO', itens: [baseItemPista] },
-      { num: 'CW-2026-89112', data: '01/12/2026 17:30', status: 'PROBLEMA_ENTREGA', pg: 'CARTAO', itens: [baseItemCarro] },
-      { num: 'CW-2026-88900', data: '28/11/2026 08:20', status: 'CANCELADO', pg: 'BOLETO', itens: [baseItemPista] }
-    ];
-
-    return modelos.map((m, i) => {
-      const subtotal = m.itens.reduce((acc, it) => acc + it.precoUnitario * it.quantidade, 0);
-      return {
-        id: m.num.toLowerCase(),
-        numero: m.num,
-        data: m.data,
-        status: m.status,
-        formaPagamento: m.pg,
-        parcelas: m.pg === 'CARTAO' ? 3 : 1,
-        subtotal,
-        desconto: 0,
-        frete: 0,
-        total: subtotal,
-        endereco: end,
-        modalidadeEntrega: 'ColdWheels Full ⚡',
-        codigoRastreio: `BR8472910${10 + i}CW`,
-        previsaoEntrega: '12/12/2026',
-        notaFiscalNumero: `000412${80 + i}`,
-        chaveNfe: `1726 1200 4455 6600 0199 5500 1000 0412 ${80 + i}19 2837`,
-        itens: m.itens,
-        rastreio: [
-          {
-            data: m.data,
-            local: 'Palmas - TO',
-            titulo: STATUS_PEDIDO_INFO[m.status].label,
-            descricao: 'Movimentação atualizada pela transportadora parceira ColdWheels.'
-          },
-          {
-            data: m.data,
-            local: 'CD ColdWheels — Goiânia - GO',
-            titulo: 'Pedido expedido com embalagem colecionador',
-            descricao: 'Objeto conferido e despachado para a unidade de destino.'
-          }
-        ]
-      };
-    });
-  }
-
-  private solicitacoesIniciais(): SolicitacaoPosVenda[] {
-    return [
-      {
-        id: 'pv-1',
-        protocolo: 'PV-482910',
-        pedidoId: 'cw-2026-89811',
-        pedidoNumero: 'CW-2026-89811',
-        tipo: 'TROCA',
-        motivo: 'Embalagem externa amassada no transporte',
-        descricao: 'Solicito troca por unidade com blister intacto para coleção.',
-        status: 'EM_ANALISE',
-        dataAbertura: '10/12/2026',
-        evidencias: []
-      }
-    ];
   }
 
   private avaliacoesIniciais(): AvaliacaoProduto[] {
@@ -821,35 +634,4 @@ export class StoreConsumerService {
     ];
   }
 
-  private notificacoesIniciais(): NotificacaoCliente[] {
-    return [
-      {
-        id: 'not-1',
-        titulo: 'Seu pedido CW-2026-90124 saiu para entrega!',
-        mensagem: 'O entregador já está a caminho do seu endereço em Palmas - TO.',
-        data: 'Hoje, 09:45',
-        lida: false,
-        tipo: 'pedido',
-        rota: '/meus-pedidos/cw-2026-90124'
-      },
-      {
-        id: 'not-2',
-        titulo: 'Cupom GELO15 liberado!',
-        mensagem: 'Use o cupom GELO15 no carrinho para ganhar 15% OFF nas ofertas 12/12.',
-        data: 'Ontem',
-        lida: false,
-        tipo: 'oferta',
-        rota: '/loja/ofertas'
-      },
-      {
-        id: 'not-3',
-        titulo: 'Bem-vindo à ColdWheels',
-        mensagem: 'Complete seus dados e endereços para um checkout em 1 clique.',
-        data: '05/12/2026',
-        lida: true,
-        tipo: 'conta',
-        rota: '/minha-conta/dados'
-      }
-    ];
-  }
 }

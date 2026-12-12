@@ -18,15 +18,19 @@ export class EnderecosLojaService {
   async carregar(): Promise<void> {
     const titular = this.auth.sessao().subject;
     const registros = await firstValueFrom(this.http.get<Registro[]>(this.url));
+    if (titular !== this.auth.sessao().subject) return;
     this.lista.set({ titular, itens: registros.map(r => ({ ...r.dados, id: r.id, padrao: r.padrao })) });
   }
 
   async salvar(endereco: Omit<EnderecoCliente, 'id'>, id?: string): Promise<EnderecoCliente> {
+    const titular = this.auth.sessao().subject;
     const { padrao, ...dados } = endereco;
     const body = { dados, padrao };
     const r = await firstValueFrom(id ? this.http.put<Registro>(this.url + '/' + id, body)
                                      : this.http.post<Registro>(this.url, body));
+    if (titular !== this.auth.sessao().subject) throw new Error('A conta ativa mudou.');
     await this.carregar();
+    if (titular !== this.auth.sessao().subject) throw new Error('A conta ativa mudou.');
     return { ...r.dados, padrao: r.padrao, id: r.id };
   }
 

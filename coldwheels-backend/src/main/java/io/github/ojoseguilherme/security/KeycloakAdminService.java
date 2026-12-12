@@ -71,12 +71,17 @@ public class KeycloakAdminService {
             boolean enabled,
             List<String> roles) {}
 
+    private static final String GOOGLE_FLOW = "ColdWheels - primeiro acesso Google";
+    private boolean googlePreparado;
+
+    public record PerfilGoogle(String nome, String fotoUrl) {}
+
     public boolean googleConfigurado() {
         return googleClientId.map(s -> !s.isBlank()).orElse(false)
                 && googleClientSecret.map(s -> !s.isBlank()).orElse(false);
     }
 
-    public String montarUrlLoginGoogle(String codeChallenge, String state, String redirectUri) {
+    public String montarUrlLoginGoogle(String codeChallenge, String state, String redirectUri, boolean vincular) {
         if (!googleConfigurado()) {
             throw erro(503, "Login com Google ainda não configurado. Informe CW_GOOGLE_CLIENT_ID e CW_GOOGLE_CLIENT_SECRET em keycloak-dev.env.");
         }
@@ -85,14 +90,15 @@ public class KeycloakAdminService {
             throw erro(400, "Parâmetros PKCE obrigatórios.");
         }
 
-        sincronizarGoogleIdpNoKeycloak(redirectLimpo);
+        prepararGoogle(redirectLimpo);
 
         return baseLimpa() + "/realms/" + realm + "/protocol/openid-connect/auth"
                 + "?client_id=" + urlEncode(clientId)
                 + "&response_type=code"
                 + "&scope=" + urlEncode("openid profile email")
                 + "&redirect_uri=" + urlEncode(redirectLimpo)
-                + "&kc_idp_hint=google"
+                + (vincular ? "&kc_action=idp_link%3Agoogle" : "&kc_idp_hint=google")
+                + "&prompt=login"
                 + "&code_challenge=" + urlEncode(codeChallenge.trim())
                 + "&code_challenge_method=S256"
                 + "&state=" + urlEncode(state.trim());
@@ -126,72 +132,137 @@ public class KeycloakAdminService {
             return esperado;
         }
         String limpo = redirectUri.trim();
-        if (!limpo.equals(esperado) && !limpo.equals("http://localhost:4200/auth/callback")) {
+        if (!limpo.equals(esperado)) {
             throw erro(400, "URI de redirecionamento não permitida.");
         }
         return limpo;
     }
 
-    private void sincronizarGoogleIdpNoKeycloak(String redirectUri) {
+    private synchronized void prepararGoogle(String redirectUri) {
+        if (googlePreparado) return;
+        String admin = obterTokenMasterAdmin();
+        if (admin == null) {
+            throw erro(503, "O Keycloak precisa de um administrador configurado para ativar o Google.");
+        }
+        String root = adminBase();
+        var clients = lerJson(sendGet(root + "/clients?clientId=" + urlEncode(clientId), admin));
+        if (!clients.isArray() || clients.isEmpty()) {
+            throw erro(503, "O cliente ColdWheels não está disponível no Keycloak.");
+        }
+        var cliente = (com.fasterxml.jackson.databind.node.ObjectNode) clients.get(0);
+        String clientPath = root + "/clients/" + urlEncode(cliente.path("id").asText());
+        var redirects = (com.fasterxml.jackson.databind.node.ArrayNode) cliente.withArray("redirectUris");
+        if (java.util.stream.StreamSupport.stream(redirects.spliterator(), false)
+                .noneMatch(item -> redirectUri.equals(item.asText()))) {
+            redirects.add(redirectUri);
+            exigirSucesso(sendJson("PUT", clientPath, admin, cliente));
+        }
+
+        prepararFluxoGoogle(root, admin);
+        String providers = root + "/identity-provider/instances";
+        String provider = providers + "/google";
+        var existente = sendGet(provider, admin);
+        var idp = existente.statusCode() == 404 ? objectMapper.createObjectNode()
+                : (com.fasterxml.jackson.databind.node.ObjectNode) lerJson(existente);
+        idp.put("alias", "google").put("displayName", "Google").put("providerId", "google")
+                .put("enabled", true).put("trustEmail", true).put("storeToken", false)
+                .put("addReadTokenRoleOnCreate", false).put("linkOnly", false)
+                .put("firstBrokerLoginFlowAlias", GOOGLE_FLOW);
+        idp.withObjectProperty("config")
+                .put("clientId", googleClientId.orElseThrow().trim())
+                .put("clientSecret", googleClientSecret.orElseThrow().trim())
+                .put("defaultScope", "openid profile email").put("syncMode", "IMPORT")
+                .put("validateSignature", "true").put("disableUserInfo", "false")
+                .put("prompt", "select_account");
+        exigirSucesso(sendJson(existente.statusCode() == 404 ? "POST" : "PUT",
+                existente.statusCode() == 404 ? providers : provider, admin, idp));
+
+        String idpMappers = provider + "/mappers";
+        registrarMapper(idpMappers, admin, Map.of("name", "cw-google-name", "identityProviderAlias", "google",
+                "identityProviderMapper", "google-user-attribute-mapper", "config",
+                Map.of("syncMode", "FORCE", "jsonField", "name", "userAttribute", "cw_google_name")));
+        registrarMapper(idpMappers, admin, Map.of("name", "cw-google-picture", "identityProviderAlias", "google",
+                "identityProviderMapper", "google-user-attribute-mapper", "config",
+                Map.of("syncMode", "FORCE", "jsonField", "picture", "userAttribute", "cw_google_picture")));
+        registrarMapper(clientPath + "/protocol-mappers/models", admin, Map.of("name", "cw-login-provider",
+                "protocol", "openid-connect", "protocolMapper", "oidc-usersessionmodel-note-mapper", "config",
+                Map.of("user.session.note", "identity_provider", "claim.name", "cw_login_provider",
+                        "jsonType.label", "String", "access.token.claim", "true")));
+        registrarAtributoGoogle(clientPath, admin, "cw_google_name");
+        registrarAtributoGoogle(clientPath, admin, "cw_google_picture");
+        googlePreparado = true;
+    }
+
+    private void prepararFluxoGoogle(String root, String admin) {
+        String flows = root + "/authentication/flows";
+        String alias = urlEncode(GOOGLE_FLOW).replace("+", "%20");
+        var existentes = lerJson(sendGet(flows, admin));
+        boolean criado = java.util.stream.StreamSupport.stream(existentes.spliterator(), false)
+                .anyMatch(flow -> GOOGLE_FLOW.equals(flow.path("alias").asText()));
+        if (!criado) {
+            exigirSucesso(sendJson("POST", flows + "/first%20broker%20login/copy", admin,
+                    Map.of("newName", GOOGLE_FLOW)));
+        }
+        // A conta encontrada nunca é vinculada só por possuir o mesmo e-mail.
+        for (JsonNode execucao : lerJson(sendGet(flows + "/" + alias + "/executions", admin))) {
+            if ("idp-email-verification".equals(execucao.path("providerId").asText())
+                    && !"DISABLED".equals(execucao.path("requirement").asText())) {
+                ((com.fasterxml.jackson.databind.node.ObjectNode) execucao).put("requirement", "DISABLED");
+                exigirSucesso(sendJson("PUT", flows + "/" + alias + "/executions", admin, execucao));
+            }
+        }
+    }
+
+    private void registrarMapper(String path, String admin, Map<String, Object> definicao) {
+        for (JsonNode mapper : lerJson(sendGet(path, admin))) {
+            if (definicao.get("name").equals(mapper.path("name").asText())) {
+                var atualizado = new LinkedHashMap<>(definicao);
+                atualizado.put("id", mapper.path("id").asText());
+                exigirSucesso(sendJson("PUT", path + "/" + urlEncode(mapper.path("id").asText()), admin, atualizado));
+                return;
+            }
+        }
+        exigirSucesso(sendJson("POST", path, admin, definicao));
+    }
+
+    private void registrarAtributoGoogle(String clientPath, String admin, String atributo) {
+        registrarMapper(clientPath + "/protocol-mappers/models", admin, Map.of("name", atributo,
+                "protocol", "openid-connect", "protocolMapper", "oidc-usermodel-attribute-mapper", "config",
+                Map.of("user.attribute", atributo, "claim.name", atributo, "jsonType.label", "String",
+                        "userinfo.token.claim", "true", "access.token.claim", "false",
+                        "id.token.claim", "false")));
+    }
+
+    public PerfilGoogle lerPerfilGoogle(String subject, String accessToken, boolean conferirVinculo) {
+        if (conferirVinculo) {
+            String user = adminBase() + "/users/" + urlEncode(subject);
+            boolean vinculado = java.util.stream.StreamSupport.stream(
+                    lerJson(sendGet(user + "/federated-identity", obterTokenServico())).spliterator(), false)
+                    .anyMatch(item -> "google".equals(item.path("identityProvider").asText()));
+            if (!vinculado) throw erro(409, "A conta ColdWheels ainda não está vinculada ao Google.");
+        }
+        var dados = lerJson(sendGet(baseLimpa() + "/realms/" + realm + "/protocol/openid-connect/userinfo", accessToken));
+        if (!subject.equals(dados.path("sub").asText())) throw erro(502, "O perfil retornado pelo Keycloak é inválido.");
+        return new PerfilGoogle(dados.path("cw_google_name").asText(""), dados.path("cw_google_picture").asText(""));
+    }
+
+    public boolean sessaoVeioDoGoogle(String accessToken) {
+        return "google".equals(claims(accessToken).path("cw_login_provider").asText());
+    }
+
+    private JsonNode lerJson(HttpResponse<String> resposta) {
+        exigirSucesso(resposta);
         try {
-            String adminToken = obterTokenMasterAdmin();
-            if (adminToken == null) return;
+            return objectMapper.readTree(resposta.body());
+        } catch (java.io.IOException e) {
+            throw erro(502, "O Keycloak retornou uma resposta inválida.");
+        }
+    }
 
-            // 1. Garante que o Identity Provider "google" existe/está atualizado no realm
-            Map<String, Object> idpPayload = new LinkedHashMap<>();
-            idpPayload.put("alias", "google");
-            idpPayload.put("displayName", "Google");
-            idpPayload.put("providerId", "google");
-            idpPayload.put("enabled", true);
-            idpPayload.put("trustEmail", true);
-            idpPayload.put("storeToken", false);
-            idpPayload.put("firstBrokerLoginFlowAlias", "first broker login");
-            Map<String, String> cfg = new LinkedHashMap<>();
-            cfg.put("clientId", googleClientId.orElse("").trim());
-            cfg.put("clientSecret", googleClientSecret.orElse("").trim());
-            cfg.put("defaultScope", "openid profile email");
-            cfg.put("syncMode", "FORCE");
-            idpPayload.put("config", cfg);
-
-            HttpResponse<String> getIdp = executar(HttpRequest.newBuilder()
-                    .uri(URI.create(adminBase() + "/identity-provider/instances/google"))
-                    .timeout(Duration.ofSeconds(8))
-                    .header("Authorization", "Bearer " + adminToken)
-                    .GET()
-                    .build());
-
-            if (getIdp.statusCode() == 404) {
-                sendJson("POST", adminBase() + "/identity-provider/instances", adminToken, idpPayload);
-            } else if (getIdp.statusCode() >= 200 && getIdp.statusCode() < 300) {
-                sendJson("PUT", adminBase() + "/identity-provider/instances/google", adminToken, idpPayload);
-            }
-
-            // 2. Garante que redirectUri do Angular está liberada no client coldwheels-web
-            HttpResponse<String> getClient = executar(HttpRequest.newBuilder()
-                    .uri(URI.create(adminBase() + "/clients?clientId=" + urlEncode(clientId)))
-                    .timeout(Duration.ofSeconds(8))
-                    .header("Authorization", "Bearer " + adminToken)
-                    .GET()
-                    .build());
-
-            if (getClient.statusCode() >= 200 && getClient.statusCode() < 300) {
-                JsonNode arr = objectMapper.readTree(getClient.body());
-                if (arr.isArray() && !arr.isEmpty()) {
-                    JsonNode cli = arr.get(0);
-                    String internalId = cli.path("id").asText("");
-                    List<String> uris = new ArrayList<>();
-                    cli.path("redirectUris").forEach(u -> uris.add(u.asText()));
-                    if (!internalId.isBlank() && !uris.contains(redirectUri)) {
-                        uris.add(redirectUri);
-                        @SuppressWarnings("unchecked")
-                        Map<String, Object> cliMap = objectMapper.convertValue(cli, Map.class);
-                        cliMap.put("redirectUris", uris);
-                        sendJson("PUT", adminBase() + "/clients/" + internalId, adminToken, cliMap);
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-            // Se falhar a sincronização automática, segue com a configuração já existente no realm
+    private void exigirSucesso(HttpResponse<?> resposta) {
+        if (resposta.statusCode() < 200 || resposta.statusCode() >= 300) {
+            throw erro(503, "Não foi possível configurar ou consultar o Google no Keycloak (HTTP "
+                    + resposta.statusCode() + ").");
         }
     }
 
@@ -264,12 +335,7 @@ public class KeycloakAdminService {
 
     public UsuarioKeycloak extrairUsuarioDoAccessToken(String accessToken) {
         try {
-            String[] parts = accessToken.split("\\.");
-            if (parts.length < 2) {
-                throw erro(500, "Token inválido retornado pelo Keycloak.");
-            }
-            byte[] decoded = Base64.getUrlDecoder().decode(parts[1]);
-            JsonNode claims = objectMapper.readTree(decoded);
+            JsonNode claims = claims(accessToken);
             String sub = claims.path("sub").asText("");
             String email = claims.path("email").asText(claims.path("preferred_username").asText(""));
             String nome = claims.path("name").asText("");
@@ -296,6 +362,15 @@ public class KeycloakAdminService {
             throw e;
         } catch (Exception e) {
             throw erro(500, "Falha ao ler dados do token de autenticação.");
+        }
+    }
+
+    private JsonNode claims(String token) {
+        try {
+            // Exclusivo para tokens obtidos diretamente do endpoint autenticado do Keycloak.
+            return objectMapper.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+        } catch (Exception e) {
+            throw erro(502, "Token inválido retornado pelo Keycloak.");
         }
     }
 
