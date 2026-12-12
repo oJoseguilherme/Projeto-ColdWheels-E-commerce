@@ -66,12 +66,6 @@ type AbaConta =
               <a routerLink="/minha-conta/enderecos" [class.active]="aba() === 'enderecos'"><mat-icon>location_on</mat-icon> Endereços</a>
               <a routerLink="/minha-conta/pagamentos" [class.active]="aba() === 'pagamentos'"><mat-icon>credit_card</mat-icon> Cartões</a>
               <a routerLink="/meus-pedidos"><mat-icon>local_shipping</mat-icon> Histórico de compras</a>
-              <a routerLink="/minha-conta/notificacoes" [class.active]="aba() === 'notificacoes'">
-                <mat-icon>notifications</mat-icon> Notificações
-                @if (consumer.totalNotificacoesNaoLidas() > 0) {
-                  <span class="cw-badge">{{ consumer.totalNotificacoesNaoLidas() }}</span>
-                }
-              </a>
               <a routerLink="/minha-conta/seguranca" [class.active]="aba() === 'seguranca'"><mat-icon>security</mat-icon> Privacidade e segurança</a>
             </nav>
           </aside>
@@ -499,9 +493,9 @@ type AbaConta =
                         <option value="Amex">Amex</option>
                       </select>
                     </label>
-                    <label><span>Últimos 4 dígitos</span><input type="text" name="ult" [(ngModel)]="novoCartao.ultimosDigitos" maxlength="4" placeholder="1234" required /></label>
-                    <label><span>Titular</span><input type="text" name="tit" [(ngModel)]="novoCartao.titular" placeholder="NOME IMPRESSO" required /></label>
-                    <label><span>Validade</span><input type="text" name="val" [(ngModel)]="novoCartao.validade" placeholder="MM/AAAA" required /></label>
+                    <label><span>Últimos 4 dígitos</span><input type="text" name="ult" inputmode="numeric" [ngModel]="novoCartao.ultimosDigitos" (ngModelChange)="formatarDigitosCartao($event)" maxlength="4" placeholder="1234" required /></label>
+                    <label><span>Titular</span><input type="text" name="tit" [ngModel]="novoCartao.titular" (ngModelChange)="novoCartao.titular = ($event || '').toUpperCase()" style="text-transform:uppercase;" placeholder="NOME IMPRESSO" required /></label>
+                    <label><span>Validade</span><input type="text" name="val" inputmode="numeric" [ngModel]="novoCartao.validade" (ngModelChange)="formatarValidadeCartao($event)" maxlength="7" placeholder="MM/AAAA" required /></label>
                   </div>
                   <button type="submit" class="cw-btn-pri">Salvar cartão</button>
                 </form>
@@ -703,7 +697,8 @@ type AbaConta =
     .cw-danger-box { border-color: #fecaca; background: #fef2f2; }
     .cw-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .cw-form-grid label { display: grid; gap: 4px; font-size: 0.84rem; font-weight: 600; color: #334155; }
-    .cw-form-grid input, .cw-form-grid select { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    .cw-form-grid input, .cw-form-grid select { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
+    .cw-form-grid select option { background: #fff; color: #0f172a; }
     .cw-sec-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .cw-list-stack { display: grid; gap: 10px; }
     .cw-item-box {
@@ -1459,11 +1454,53 @@ export class StoreAccountComponent implements OnInit {
     }
   }
 
+  formatarDigitosCartao(valor: string): void {
+    this.novoCartao.ultimosDigitos = (valor || '').replace(/\D/g, '').slice(0, 4);
+  }
+
+  formatarValidadeCartao(valor: string): void {
+    const d = (valor || '').replace(/\D/g, '').slice(0, 6);
+    this.novoCartao.validade = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+  }
+
   adicionarCartao(): void {
-    if (!this.novoCartao.ultimosDigitos.trim() || !this.novoCartao.titular.trim()) return;
-    this.consumer.adicionarCartaoSimulado({ ...this.novoCartao });
+    const digitos = this.novoCartao.ultimosDigitos.replace(/\D/g, '');
+    const titular = this.novoCartao.titular.trim().toUpperCase();
+    const validade = this.novoCartao.validade.trim();
+
+    if (digitos.length !== 4 || !titular) {
+      this.ui.mostrarToast('Preencha os 4 últimos dígitos e o nome do titular.', 'erro');
+      return;
+    }
+    const erroVal = this.validarValidadeCartao(validade);
+    if (erroVal) {
+      this.ui.mostrarToast(erroVal, 'erro');
+      return;
+    }
+
+    this.consumer.adicionarCartaoSimulado({
+      bandeira: this.novoCartao.bandeira,
+      ultimosDigitos: digitos,
+      titular,
+      validade
+    });
     this.novoCartao = { bandeira: 'Mastercard', ultimosDigitos: '', titular: '', validade: '' };
     this.ui.mostrarToast('Cartão salvo com segurança!', 'sucesso');
+  }
+
+  private validarValidadeCartao(validade: string): string | null {
+    const m = /^(\d{2})\/(\d{4})$/.exec(validade);
+    if (!m) return 'Informe uma validade válida no formato MM/AAAA.';
+    const mes = Number(m[1]);
+    const ano = Number(m[2]);
+    if (mes < 1 || mes > 12) return 'Mês de validade inválido (use de 01 a 12).';
+    const hoje = new Date();
+    const anoAtual = hoje.getFullYear();
+    const mesAtual = hoje.getMonth() + 1;
+    if (ano < anoAtual || (ano === anoAtual && mes < mesAtual)) {
+      return 'Este cartão está vencido. Informe uma validade futura (MM/AAAA).';
+    }
+    return null;
   }
 
   async removerCartao(c: CartaoSalvoSimulado): Promise<void> {

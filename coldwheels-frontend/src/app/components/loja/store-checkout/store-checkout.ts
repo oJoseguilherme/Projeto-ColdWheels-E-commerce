@@ -21,6 +21,7 @@ import { ViaCepService } from '../../../services/via-cep.service';
 import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
 import { StoreAddressMapConfirmComponent } from '../shared/store-address-map-confirm/store-address-map-confirm';
+import { StoreCardSelectModalComponent } from '../shared/store-card-select-modal/store-card-select-modal';
 
 type EtapaCheckout = 1 | 2 | 3 | 4;
 
@@ -28,7 +29,7 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
   selector: 'app-store-checkout',
   standalone: true,
   providers: [EnderecosLojaService],
-  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, StoreAddressMapConfirmComponent],
+  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, StoreAddressMapConfirmComponent, StoreCardSelectModalComponent],
   template: `
     <div class="cw-page">
       <app-store-header (abrirCarrinho)="irCarrinho()" (navegarSecao)="onNav($event)" />
@@ -333,8 +334,8 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                 <fieldset class="cw-pay-methods">
                   <legend>Como você prefere pagar?</legend>
                   @for (opcao of meiosPagamento; track opcao.id) {
-                    <label class="cw-pay-option" [class.active]="formaPagamento() === opcao.id">
-                      <input type="radio" name="pagamento" [value]="opcao.id" [checked]="formaPagamento() === opcao.id" [disabled]="opcao.id === 'PIX' && !pixAtivo()" (change)="formaPagamento.set(opcao.id)" />
+                    <label class="cw-pay-option" [class.active]="formaPagamento() === opcao.id" (click)="selecionarFormaPagamento(opcao.id)">
+                      <input type="radio" name="pagamento" [value]="opcao.id" [checked]="formaPagamento() === opcao.id" [disabled]="opcao.id === 'PIX' && !pixAtivo()" (change)="selecionarFormaPagamento(opcao.id)" />
                       <mat-icon aria-hidden="true">{{ opcao.icone }}</mat-icon>
                       <span><strong>{{ nomesPagamento[opcao.id] }}</strong><small>{{ opcao.id === 'PIX' && !pixAtivo() ? 'Indisponível no momento' : opcao.descricao }}</small></span>
                     </label>
@@ -375,6 +376,23 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                       <small class="cw-cpf-hint">Salvo automaticamente na sua conta para os próximos pedidos.</small>
                     }
                   </div>
+                } @else if (formaPagamento() === 'CARTAO') {
+                  <div class="cw-card-selected-box">
+                    @if (cartaoAtual(); as card) {
+                      <div>
+                        <strong>{{ card.bandeira }} •••• {{ card.ultimosDigitos }}</strong>
+                        <small>{{ card.titular }} · Validade {{ card.validade }}</small>
+                      </div>
+                      <button type="button" class="cw-btn-sec" (click)="modalCartoesAberto.set(true)">Trocar cartão</button>
+                    } @else {
+                      <div>
+                        <strong>Nenhum cartão selecionado</strong>
+                        <small>Escolha um cartão salvo ou cadastre um novo agora.</small>
+                      </div>
+                      <button type="button" class="cw-btn-sec" (click)="modalCartoesAberto.set(true)">Escolher / Cadastrar cartão</button>
+                    }
+                  </div>
+                  <p class="cw-pagamento-aviso">Cartão e boleto são demonstrativos. Nenhuma cobrança será gerada.</p>
                 } @else {
                   <p class="cw-pagamento-aviso">Cartão e boleto são demonstrativos. Nenhuma cobrança será gerada.</p>
                 }
@@ -450,6 +468,14 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
           [endereco]="endForm"
           (cancelar)="confirmandoMapaEndereco.set(false)"
           (confirmar)="confirmarESalvarEndereco($event)"
+        />
+      }
+
+      @if (modalCartoesAberto()) {
+        <app-store-card-select-modal
+          [cartaoSelecionadoId]="cartaoSelecionadoId()"
+          (fechar)="modalCartoesAberto.set(false)"
+          (selecionar)="aoSelecionarCartao($event)"
         />
       }
     </div>
@@ -765,6 +791,14 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
       border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.88rem; color: #0f172a;
     }
     .cw-maps-row input:focus { outline: none; border-color: #0284c7; }
+    .cw-card-selected-box {
+      margin: 12px 0 4px; padding: 12px 16px; border-radius: 12px;
+      background: #f0f9ff; border: 1px solid #bae6fd;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .cw-card-selected-box div { display: flex; flex-direction: column; gap: 2px; }
+    .cw-card-selected-box strong { color: #0c4a6e; font-size: 0.92rem; }
+    .cw-card-selected-box small { color: #475569; font-size: 0.8rem; }
     .cw-spinner {
       width: 48px; height: 48px; border-radius: 50%;
       border: 4px solid #e2e8f0; border-top-color: #0284c7; animation: cwSpin 0.8s linear infinite;
@@ -838,6 +872,13 @@ export class StoreCheckoutComponent implements OnInit {
     { id: 'BOLETO', icone: 'receipt_long', descricao: 'Pagamento à vista por boleto bancário' }
   ];
   readonly formaPagamento = signal<FormaPagamento>('BOLETO');
+  readonly modalCartoesAberto = signal(false);
+  readonly cartaoSelecionadoId = signal<string | null>(null);
+  readonly cartaoAtual = computed(() => {
+    const id = this.cartaoSelecionadoId();
+    const lista = this.consumer.cartoes();
+    return (id ? lista.find((c) => c.id === id) : null) ?? lista.find((c) => c.padrao) ?? lista[0] ?? null;
+  });
 
 
   readonly enderecoAtual = computed(() =>
@@ -919,6 +960,20 @@ export class StoreCheckoutComponent implements OnInit {
 
   irEtapa(n: EtapaCheckout): void {
     if (n <= this.etapa()) this.etapa.set(n);
+  }
+
+  selecionarFormaPagamento(forma: FormaPagamento): void {
+    if (forma === 'PIX' && !this.pixAtivo()) return;
+    this.formaPagamento.set(forma);
+    if (forma === 'CARTAO') {
+      this.modalCartoesAberto.set(true);
+    }
+  }
+
+  aoSelecionarCartao(cartao: { id: string; bandeira: string; ultimosDigitos: string }): void {
+    this.cartaoSelecionadoId.set(cartao.id);
+    this.modalCartoesAberto.set(false);
+    this.ui.mostrarToast(`Cartão ${cartao.bandeira} •••• ${cartao.ultimosDigitos} selecionado.`, 'sucesso');
   }
 
   aoDigitarCpf(valor: string): void {
