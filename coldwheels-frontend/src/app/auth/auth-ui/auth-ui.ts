@@ -1,3 +1,4 @@
+import { gerarSenhaForte } from '../senha-forte';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -181,6 +182,17 @@ export class AuthUiComponent implements OnDestroy {
     } else {
       this.entrar(cod);
     }
+  }
+
+  sugerirSenha(): void {
+    this.senha = gerarSenhaForte();
+    this.confirmarSenha = this.senha;
+    this.senhaTocada = true;
+    this.confirmarTocado = true;
+    this.mostrarSenha.set(false);
+    this.mostrarConfirmarSenha.set(false);
+    this.mensagemErro.set('');
+    this.mensagemInfo.set('Senha forte preenchida nos dois campos.');
   }
 
   alternarVisibilidadeSenha(): void {

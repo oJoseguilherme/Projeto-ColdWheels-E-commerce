@@ -16,6 +16,7 @@ import {
 import { StoreUiService } from '../../../services/store-ui.service';
 import { StoreHeaderComponent } from '../store-header/store-header';
 import { StoreFooterComponent } from '../shared/store-footer/store-footer';
+import { StoreAddressMapConfirmComponent } from '../shared/store-address-map-confirm/store-address-map-confirm';
 import { TiltCardComponent } from '../shared/tilt-card/tilt-card';
 
 type AbaConta =
@@ -32,7 +33,7 @@ type AbaConta =
   selector: 'app-store-account',
   standalone: true,
   providers: [EnderecosLojaService],
-  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, TiltCardComponent],
+  imports: [FormsModule, RouterLink, MatIconModule, StoreHeaderComponent, StoreFooterComponent, StoreAddressMapConfirmComponent, TiltCardComponent],
   template: `
     <div class="cw-page">
       <app-store-header (abrirCarrinho)="irCarrinho()" (navegarSecao)="onNav($event)" />
@@ -48,7 +49,11 @@ type AbaConta =
           <!-- Menu lateral da conta -->
           <aside class="cw-acc-sidebar">
             <div class="cw-acc-user">
-              <span class="cw-acc-avatar">{{ nomePerfil.charAt(0) || 'C' }}</span>
+              <span class="cw-acc-avatar">
+                @if (auth.usuarioAtual()?.fotoPerfilUrl; as foto) {
+                  <img [src]="foto" alt="" referrerpolicy="no-referrer" />
+                } @else { {{ nomePerfil.charAt(0) || 'C' }} }
+              </span>
               <div>
                 <strong>{{ nomePerfil || 'Cliente ColdWheels' }}</strong>
                 <small>{{ emailPerfil || 'cliente@coldwheels.local' }}</small>
@@ -61,12 +66,6 @@ type AbaConta =
               <a routerLink="/minha-conta/enderecos" [class.active]="aba() === 'enderecos'"><mat-icon>location_on</mat-icon> Endereços</a>
               <a routerLink="/minha-conta/pagamentos" [class.active]="aba() === 'pagamentos'"><mat-icon>credit_card</mat-icon> Cartões</a>
               <a routerLink="/meus-pedidos"><mat-icon>local_shipping</mat-icon> Histórico de compras</a>
-              <a routerLink="/minha-conta/notificacoes" [class.active]="aba() === 'notificacoes'">
-                <mat-icon>notifications</mat-icon> Notificações
-                @if (consumer.totalNotificacoesNaoLidas() > 0) {
-                  <span class="cw-badge">{{ consumer.totalNotificacoesNaoLidas() }}</span>
-                }
-              </a>
               <a routerLink="/minha-conta/seguranca" [class.active]="aba() === 'seguranca'"><mat-icon>security</mat-icon> Privacidade e segurança</a>
             </nav>
           </aside>
@@ -270,7 +269,11 @@ type AbaConta =
                             <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()"
                               (click)="solicitarOtp()">
                               <span class="cw-ch-circle"><mat-icon>mail_outline</mat-icon></span>
-                              Enviar código por e-mail
+                              <div>
+                                <strong>{{ enviandoOtp() ? 'Enviando código...' : 'Enviar código por e-mail' }}</strong>
+                                <span>Receba o código de 6 dígitos na sua caixa de entrada</span>
+                              </div>
+                              <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
                             </button>
                           </div>
 
@@ -347,12 +350,57 @@ type AbaConta =
                 @if (editandoEndereco()) {
                   <form class="cw-form-box" (ngSubmit)="salvarEndereco()">
                     <h3>{{ endEditId() ? 'Editar endereço' : 'Cadastrar endereço' }}</h3>
+                    <div class="cw-maps-import">
+                      <label for="acc-maps-url">
+                        <mat-icon>share_location</mat-icon>
+                        <span>Preencher automaticamente com link do Google Maps</span>
+                      </label>
+                      <div class="cw-maps-row">
+                        <input
+                          id="acc-maps-url"
+                          type="text"
+                          name="mapsUrl"
+                          [ngModel]="linkMaps()"
+                          (ngModelChange)="linkMaps.set($event)"
+                          (paste)="aoColarLinkMaps($event)"
+                          placeholder="Cole o link de Compartilhar do Google Maps (ex: https://maps.app.goo.gl/...)"
+                        />
+                        <button
+                          type="button"
+                          class="cw-btn-sec"
+                          [disabled]="resolvendoMaps() || !linkMaps().trim()"
+                          (click)="importarLinkMaps()"
+                        >
+                          {{ resolvendoMaps() ? 'Buscando...' : 'Preencher' }}
+                        </button>
+                      </div>
+                      @if (erroMaps()) {
+                        <span class="cw-maps-err">{{ erroMaps() }}</span>
+                      }
+                    </div>
                     <div class="cw-form-grid">
                       <label><span>Apelido</span><input type="text" name="ap" [(ngModel)]="endForm.apelido" required /></label>
                       <label><span>Destinatário</span><input type="text" name="dest" [(ngModel)]="endForm.destinatario" required /></label>
                       <label><span>CEP</span><input type="text" name="cep" [(ngModel)]="endForm.cep" required /></label>
                       <label><span>Logradouro</span><input type="text" name="log" [(ngModel)]="endForm.logradouro" required /></label>
-                      <label><span>Número</span><input type="text" name="num" [(ngModel)]="endForm.numero" required /></label>
+                      <div class="cw-num-field">
+                        <div class="cw-num-head">
+                          <span>Número</span>
+                          <label class="cw-sn-toggle">
+                            <input type="checkbox" [checked]="ehSemNumero()" (change)="alternarSemNumero($any($event.target).checked)" />
+                            Sem número
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          name="num"
+                          [(ngModel)]="endForm.numero"
+                          [readonly]="ehSemNumero()"
+                          [class.cw-input-readonly]="ehSemNumero()"
+                          placeholder="Ex: 123"
+                          required
+                        />
+                      </div>
                       <label><span>Bairro</span><input type="text" name="bai" [(ngModel)]="endForm.bairro" required /></label>
                       <label><span>Cidade</span><input type="text" name="cid" [(ngModel)]="endForm.cidade" required /></label>
                       <label><span>UF</span><input type="text" name="uf" [(ngModel)]="endForm.uf" maxlength="2" required /></label>
@@ -449,9 +497,9 @@ type AbaConta =
                         <option value="Amex">Amex</option>
                       </select>
                     </label>
-                    <label><span>Últimos 4 dígitos</span><input type="text" name="ult" [(ngModel)]="novoCartao.ultimosDigitos" maxlength="4" placeholder="1234" required /></label>
-                    <label><span>Titular</span><input type="text" name="tit" [(ngModel)]="novoCartao.titular" placeholder="NOME IMPRESSO" required /></label>
-                    <label><span>Validade</span><input type="text" name="val" [(ngModel)]="novoCartao.validade" placeholder="MM/AAAA" required /></label>
+                    <label><span>Últimos 4 dígitos</span><input type="text" name="ult" inputmode="numeric" [ngModel]="novoCartao.ultimosDigitos" (ngModelChange)="formatarDigitosCartao($event)" maxlength="4" placeholder="1234" required /></label>
+                    <label><span>Titular</span><input type="text" name="tit" [ngModel]="novoCartao.titular" (ngModelChange)="novoCartao.titular = ($event || '').toUpperCase()" style="text-transform:uppercase;" placeholder="NOME IMPRESSO" required /></label>
+                    <label><span>Validade</span><input type="text" name="val" inputmode="numeric" [ngModel]="novoCartao.validade" (ngModelChange)="formatarValidadeCartao($event)" maxlength="7" placeholder="MM/AAAA" required /></label>
                   </div>
                   <button type="submit" class="cw-btn-pri">Salvar cartão</button>
                 </form>
@@ -517,6 +565,15 @@ type AbaConta =
               }
 
               @case ('seguranca') {
+                @if (!auth.admin()) {
+                  <section class="cw-google-account">
+                    <h2>Conta Google</h2>
+                    <p>Vincule uma conta Google para usá-la no próximo login. Você escolhe se quer usar o nome e a foto na loja.</p>
+                    <button type="button" class="cw-btn-sec" [disabled]="abrindoGoogle()" (click)="vincularGoogle()">
+                      Vincular ou revisar conta Google
+                    </button>
+                  </section>
+                }
                 <h1>Privacidade e segurança da conta</h1>
                 <div class="cw-form-box">
                   <h3>Sessão e autenticação</h3>
@@ -547,6 +604,14 @@ type AbaConta =
       </main>
 
       <app-store-footer />
+
+      @if (confirmandoMapaEndereco()) {
+        <app-store-address-map-confirm
+          [endereco]="endForm"
+          (cancelar)="confirmandoMapaEndereco.set(false)"
+          (confirmar)="confirmarESalvarEndereco($event)"
+        />
+      }
     </div>
   `,
   styles: [`
@@ -561,6 +626,9 @@ type AbaConta =
       position: sticky; top: 88px;
     }
     .cw-acc-user { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; margin-bottom: 12px; }
+    .cw-google-account { padding: 16px; border: 1px solid #d4e2ee; border-radius: 12px; margin-block: 14px; }
+    .cw-acc-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
     .cw-acc-avatar {
       width: 44px; height: 44px; border-radius: 50%; background: #0284c7; color: #fff;
       display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem;
@@ -600,10 +668,41 @@ type AbaConta =
     .cw-status-pill { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
     .cw-form-box { padding: 18px; border-radius: 12px; border: 1px solid #e2e8f0; background: #f8fafc; display: grid; gap: 14px; }
     .cw-form-box h3 { margin: 0; font-size: 1rem; }
+    .cw-num-field { display: flex; flex-direction: column; gap: 5px; }
+    .cw-num-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .cw-num-head > span { font-size: 0.82rem; font-weight: 600; color: #334155; }
+    .cw-sn-toggle {
+      display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 5px;
+      font-size: 0.78rem; font-weight: 600; color: #0284c7; cursor: pointer; user-select: none; margin: 0;
+    }
+    .cw-sn-toggle input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0284c7; cursor: pointer; margin: 0; }
+    .cw-num-field > input {
+      padding: 10px 12px; border-radius: 9px; border: 1.5px solid #cbd5e1;
+      font-size: 0.92rem; color: #0f172a; background: #fff;
+    }
+    .cw-num-field > input:focus { outline: none; border-color: #0284c7; }
+    .cw-input-readonly { background: #f1f5f9 !important; color: #64748b !important; cursor: not-allowed; }
+    .cw-maps-import {
+      background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .cw-maps-import label {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.84rem; font-weight: 700; color: #0c4a6e;
+    }
+    .cw-maps-import label mat-icon { font-size: 18px; width: 18px; height: 18px; color: #0284c7; }
+    .cw-maps-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .cw-maps-row input {
+      flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 8px;
+      border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.88rem; color: #0f172a;
+    }
+    .cw-maps-row input:focus { outline: none; border-color: #0284c7; }
+    .cw-maps-err { color: #dc2626; font-size: 0.8rem; font-weight: 600; }
     .cw-danger-box { border-color: #fecaca; background: #fef2f2; }
     .cw-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .cw-form-grid label { display: grid; gap: 4px; font-size: 0.84rem; font-weight: 600; color: #334155; }
-    .cw-form-grid input, .cw-form-grid select { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    .cw-form-grid input, .cw-form-grid select { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
+    .cw-form-grid select option { background: #fff; color: #0f172a; }
     .cw-sec-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .cw-list-stack { display: grid; gap: 10px; }
     .cw-item-box {
@@ -795,22 +894,25 @@ type AbaConta =
     .cw-verif-channels {
       display: flex;
       flex-direction: column;
+      gap: 14px;
     }
     .cw-verif-channel {
       width: 100%;
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 15px 6px;
-      border: none;
-      border-bottom: 1px solid #f1f5f9;
-      background: transparent;
+      padding: 14px 16px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.95rem;
+      font-weight: 700;
       text-align: left;
       cursor: pointer;
-      transition: background-color 0.14s ease;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
     }
-    .cw-verif-channel:last-child { border-bottom: none; }
-    .cw-verif-channel:hover { background: #f8fafc; }
+    .cw-verif-channel:hover { background: #f0f9ff; border-color: #0284c7; }
     .cw-verif-channel:disabled { opacity: 0.6; cursor: wait; }
     .cw-ch-circle {
       width: 44px;
@@ -1039,7 +1141,7 @@ export class StoreAccountComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly enderecos = inject(EnderecosLojaService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly perfilService = inject(PerfilService);
   readonly consumer = inject(StoreConsumerService);
   private readonly ui = inject(StoreUiService);
@@ -1048,6 +1150,10 @@ export class StoreAccountComponent implements OnInit {
   readonly aba = signal<AbaConta>('visao-geral');
   readonly editandoEndereco = signal(false);
   readonly endEditId = signal<string | null>(null);
+  readonly linkMaps = signal('');
+  readonly resolvendoMaps = signal(false);
+  readonly erroMaps = signal('');
+  readonly confirmandoMapaEndereco = signal(false);
   readonly exclusaoSolicitada = signal(false);
 
   readonly perfil = signal<PerfilUsuarioDto>({
@@ -1097,6 +1203,19 @@ export class StoreAccountComponent implements OnInit {
   };
 
   prefCom = { ...this.consumer.preferenciasComunicacao() };
+
+  readonly abrindoGoogle = signal(false);
+
+  async vincularGoogle(): Promise<void> {
+    this.abrindoGoogle.set(true);
+    try {
+      await this.auth.iniciarLoginGoogle(true);
+    } catch (e) {
+      const erro = e as HttpErrorResponse;
+      this.ui.mostrarToast(erro.error?.message || 'Não foi possível abrir o vínculo com Google.', 'erro');
+      this.abrindoGoogle.set(false);
+    }
+  }
 
   ngOnInit(): void {
     void this.enderecos.carregar().catch(() => this.ui.mostrarToast('Falha ao carregar endereços.', 'erro'));
@@ -1251,10 +1370,56 @@ export class StoreAccountComponent implements OnInit {
 
   abrirNovoEndereco(): void {
     this.endEditId.set(null);
+    this.linkMaps.set('');
+    this.erroMaps.set('');
     this.endForm = {
       apelido: '', destinatario: this.nomePerfil, cep: '', logradouro: '', numero: '', bairro: '', cidade: '', uf: '', padrao: false
     };
     this.editandoEndereco.set(true);
+  }
+
+  aoColarLinkMaps(evento: ClipboardEvent): void {
+    const texto = evento.clipboardData?.getData('text')?.trim() || '';
+    if (texto && /(maps\.app\.goo\.gl|goo\.gl\/maps|google\.com(\.br)?\/maps|^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$)/i.test(texto)) {
+      setTimeout(() => void this.importarLinkMaps(texto), 0);
+    }
+  }
+
+  async importarLinkMaps(urlOverride?: string): Promise<void> {
+    const url = (urlOverride ?? this.linkMaps()).trim();
+    if (!url || this.resolvendoMaps()) return;
+    this.linkMaps.set(url);
+    this.resolvendoMaps.set(true);
+    this.erroMaps.set('');
+    try {
+      const dados = await this.enderecos.resolverLinkMaps(url);
+      if (dados.nomeLocal && !this.endForm.apelido.trim()) this.endForm.apelido = dados.nomeLocal;
+      if (dados.cep) this.endForm.cep = dados.cep;
+      if (dados.logradouro) this.endForm.logradouro = dados.logradouro;
+      if (dados.numero) this.endForm.numero = dados.numero;
+      if (dados.bairro) this.endForm.bairro = dados.bairro;
+      if (dados.cidade) this.endForm.cidade = dados.cidade;
+      if (dados.uf) this.endForm.uf = dados.uf;
+      this.endForm.latitude = dados.latitude ?? null;
+      this.endForm.longitude = dados.longitude ?? null;
+      this.ui.mostrarToast('Endereço preenchido pelo Google Maps! Confira os dados e salve.', 'sucesso');
+    } catch (err: any) {
+      this.erroMaps.set(err?.error?.erro || 'Não foi possível ler esse link do Google Maps.');
+    } finally {
+      this.resolvendoMaps.set(false);
+    }
+  }
+
+  ehSemNumero(): boolean {
+    return (this.endForm.numero || '').trim().toUpperCase() === 'S/N';
+  }
+
+  alternarSemNumero(marcado: boolean): void {
+    if (marcado) {
+      this.endForm.numero = 'S/N';
+    } else if (this.ehSemNumero()) {
+      this.endForm.numero = '';
+    }
   }
 
   editarEndereco(end: EnderecoCliente): void {
@@ -1263,11 +1428,17 @@ export class StoreAccountComponent implements OnInit {
     this.editandoEndereco.set(true);
   }
 
-  async salvarEndereco(): Promise<void> {
+  salvarEndereco(): void {
+    this.confirmandoMapaEndereco.set(true);
+  }
+
+  async confirmarESalvarEndereco(enderecoConfirmado: Omit<EnderecoCliente, 'id'>): Promise<void> {
+    this.confirmandoMapaEndereco.set(false);
+    this.endForm = { ...enderecoConfirmado };
     try {
       await this.enderecos.salvar(this.endForm, this.endEditId() ?? undefined);
       this.editandoEndereco.set(false);
-      this.ui.mostrarToast('Endereço salvo!', 'sucesso');
+      this.ui.mostrarToast('Endereço e localização no mapa salvos!', 'sucesso');
     } catch { this.ui.mostrarToast('Confira os campos e tente salvar novamente.', 'erro'); }
   }
 
@@ -1290,11 +1461,53 @@ export class StoreAccountComponent implements OnInit {
     }
   }
 
+  formatarDigitosCartao(valor: string): void {
+    this.novoCartao.ultimosDigitos = (valor || '').replace(/\D/g, '').slice(0, 4);
+  }
+
+  formatarValidadeCartao(valor: string): void {
+    const d = (valor || '').replace(/\D/g, '').slice(0, 6);
+    this.novoCartao.validade = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+  }
+
   adicionarCartao(): void {
-    if (!this.novoCartao.ultimosDigitos.trim() || !this.novoCartao.titular.trim()) return;
-    this.consumer.adicionarCartaoSimulado({ ...this.novoCartao });
+    const digitos = this.novoCartao.ultimosDigitos.replace(/\D/g, '');
+    const titular = this.novoCartao.titular.trim().toUpperCase();
+    const validade = this.novoCartao.validade.trim();
+
+    if (digitos.length !== 4 || !titular) {
+      this.ui.mostrarToast('Preencha os 4 últimos dígitos e o nome do titular.', 'erro');
+      return;
+    }
+    const erroVal = this.validarValidadeCartao(validade);
+    if (erroVal) {
+      this.ui.mostrarToast(erroVal, 'erro');
+      return;
+    }
+
+    this.consumer.adicionarCartaoSimulado({
+      bandeira: this.novoCartao.bandeira,
+      ultimosDigitos: digitos,
+      titular,
+      validade
+    });
     this.novoCartao = { bandeira: 'Mastercard', ultimosDigitos: '', titular: '', validade: '' };
     this.ui.mostrarToast('Cartão salvo com segurança!', 'sucesso');
+  }
+
+  private validarValidadeCartao(validade: string): string | null {
+    const m = /^(\d{2})\/(\d{4})$/.exec(validade);
+    if (!m) return 'Informe uma validade válida no formato MM/AAAA.';
+    const mes = Number(m[1]);
+    const ano = Number(m[2]);
+    if (mes < 1 || mes > 12) return 'Mês de validade inválido (use de 01 a 12).';
+    const hoje = new Date();
+    const anoAtual = hoje.getFullYear();
+    const mesAtual = hoje.getMonth() + 1;
+    if (ano < anoAtual || (ano === anoAtual && mes < mesAtual)) {
+      return 'Este cartão está vencido. Informe uma validade futura (MM/AAAA).';
+    }
+    return null;
   }
 
   async removerCartao(c: CartaoSalvoSimulado): Promise<void> {

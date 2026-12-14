@@ -2,6 +2,14 @@ package io.github.ojoseguilherme.service;
 
 import jakarta.persistence.LockModeType;
 import java.security.SecureRandom;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
@@ -24,6 +32,10 @@ import jakarta.ws.rs.ForbiddenException;
 public class RastreamentoEntregaService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_TENTATIVAS = 5;
+    @ConfigProperty(name = "coldwheels.entrega.segredo")
+    String segredoEntrega;
+
     private static final long VALIDADE_HORAS = 12L;
     private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
@@ -46,6 +58,10 @@ public class RastreamentoEntregaService {
                     "Não é possível iniciar rastreamento para um pedido com status " + pedido.getStatus() + ".");
         }
 
+        if (pedido.getKeycloakSubject() == null
+                && (pedido.getCliente() == null || pedido.getCliente().getKeycloakSubject() == null)) {
+            throw new BusinessValidationException("O pedido precisa estar associado a uma conta de cliente para confirmar a entrega.");
+        }
         LocalDateTime agora = LocalDateTime.now();
         RastreamentoEntrega rastreamento = rastreamentoRepository.findByPedidoId(pedidoId)
                 .orElseGet(() -> {
@@ -58,6 +74,11 @@ public class RastreamentoEntregaService {
         rastreamento.setStatusCompartilhamento("ATIVO");
         rastreamento.setExpiraEm(agora.plusHours(VALIDADE_HORAS));
         rastreamento.setConcluidoEm(null);
+        rastreamento.zerarTentativasCodigo();
+        rastreamento.setLatitude(null);
+        rastreamento.setLongitude(null);
+        rastreamento.setPrecisaoMetros(null);
+        rastreamento.setUltimaAtualizacao(null);
 
         pedido.setStatus("ENVIADO");
 
@@ -73,12 +94,12 @@ public class RastreamentoEntregaService {
         RastreamentoEntrega rastreamento = rastreamentoRepository.findByPedidoId(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Rastreamento ainda não foi iniciado para o pedido " + pedidoId + "."));
-        verificarExpiracao(rastreamento);
         return toLinkDTO(rastreamento);
     }
 
     @Transactional
     public RastreamentoResponseDTO revogar(Long pedidoId) {
+        bloquearPedido(pedidoId);
         RastreamentoEntrega rastreamento = rastreamentoRepository.findByPedidoId(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Rastreamento não encontrado para o pedido " + pedidoId + "."));
@@ -102,7 +123,7 @@ public class RastreamentoEntregaService {
 
     @Transactional
     public RastreamentoResponseDTO consultarPorToken(String token) {
-        RastreamentoEntrega rastreamento = validarTokenAtivo(token);
+        RastreamentoEntrega rastreamento = validarTokenAtivo(token, false);
         return toResponseDTO(rastreamento);
     }
 
@@ -116,7 +137,7 @@ public class RastreamentoEntregaService {
             throw new BusinessValidationException("Coordenadas numéricas inválidas.");
         }
 
-        RastreamentoEntrega rastreamento = validarTokenAtivo(token);
+        RastreamentoEntrega rastreamento = validarTokenAtivo(token, true);
         rastreamento.setLatitude(dto.latitude());
         rastreamento.setLongitude(dto.longitude());
         rastreamento.setPrecisaoMetros(dto.precisaoMetros());
@@ -124,9 +145,17 @@ public class RastreamentoEntregaService {
         return toResponseDTO(rastreamento);
     }
 
-    @Transactional
-    public RastreamentoResponseDTO concluirPorToken(String token) {
-        RastreamentoEntrega rastreamento = validarTokenAtivo(token);
+    @Transactional(dontRollbackOn = BusinessValidationException.class)
+    public RastreamentoResponseDTO concluirPorToken(String token, String codigo) {
+        RastreamentoEntrega rastreamento = validarTokenAtivo(token, true);
+        if (rastreamento.getTentativasCodigo() >= MAX_TENTATIVAS) {
+            throw new BusinessValidationException("Código bloqueado. Solicite à loja um novo link de entrega.");
+        }
+        if (!MessageDigest.isEqual(codigo(rastreamento).getBytes(StandardCharsets.UTF_8), codigo.getBytes(StandardCharsets.UTF_8))) {
+            rastreamento.registrarTentativaCodigo();
+            throw new BusinessValidationException(rastreamento.getTentativasCodigo() >= MAX_TENTATIVAS
+                    ? "Código bloqueado. Solicite à loja um novo link de entrega." : "Código de entrega incorreto.");
+        }
         LocalDateTime agora = LocalDateTime.now();
 
         rastreamento.setStatusCompartilhamento("CONCLUIDO");
@@ -146,19 +175,9 @@ public class RastreamentoEntregaService {
         Pedido pedido = pedidoRepository.findByIdOptional(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado com id: " + pedidoId));
 
-        if (!isAdmin) {
-            boolean donoDireto = subject != null && subject.equals(pedido.getKeycloakSubject());
-            String donoCliente = (pedido.getCliente() != null) ? pedido.getCliente().getKeycloakSubject() : null;
-            if (!donoDireto && (subject == null || donoCliente == null || !subject.equals(donoCliente))) {
-                throw new ForbiddenException("Você não tem permissão para consultar o rastreamento deste pedido.");
-            }
-        }
-
+        verificarDono(pedido, subject, isAdmin);
         return rastreamentoRepository.findByPedidoId(pedidoId)
-                .map(r -> {
-                    verificarExpiracao(r);
-                    return toResponseDTO(r);
-                })
+                .map(r -> toResponseDTO(r, enderecoDestino(pedido)))
                 .orElseGet(() -> new RastreamentoResponseDTO(
                         pedido.getId(),
                         pedido.getNumeroPedido(),
@@ -170,11 +189,61 @@ public class RastreamentoEntregaService {
                         null,
                         null,
                         null,
+                        pedido.getLatitudeDestino(), pedido.getLongitudeDestino(), enderecoDestino(pedido),
                         null
                 ));
     }
 
-    private RastreamentoEntrega validarTokenAtivo(String token) {
+    @Transactional
+    public String codigoParaDono(Long pedidoId, String subject) {
+        Pedido pedido = bloquearPedido(pedidoId);
+        verificarDono(pedido, subject, false);
+        RastreamentoEntrega r = rastreamentoRepository.findByPedidoId(pedidoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Rastreamento não iniciado."));
+        if (r.getTentativasCodigo() >= MAX_TENTATIVAS) {
+            throw new BusinessValidationException("Código bloqueado. Solicite à loja um novo link de entrega.");
+        }
+        return codigo(validarTokenAtivo(r.getTokenEntregador(), false));
+    }
+
+    @Transactional
+    public RastreamentoResponseDTO salvarDestino(Long pedidoId, String subject, boolean admin, AtualizarLocalizacaoRequestDTO dto) {
+        Pedido pedido = bloquearPedido(pedidoId);
+        verificarDono(pedido, subject, admin);
+        if ("ENTREGUE".equals(pedido.getStatus()) || "CANCELADO".equals(pedido.getStatus())) {
+            throw new BusinessValidationException("O pedido já foi encerrado.");
+        }
+        if (!Double.isFinite(dto.latitude()) || !Double.isFinite(dto.longitude())) {
+            throw new BusinessValidationException("Coordenadas inválidas.");
+        }
+        pedido.definirDestino(dto.latitude(), dto.longitude());
+        return consultarParaUsuario(pedidoId, subject, admin);
+    }
+
+    private Pedido bloquearPedido(Long id) {
+        return pedidoRepository.findByIdOptional(id, LockModeType.PESSIMISTIC_WRITE)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado."));
+    }
+
+    private void verificarDono(Pedido pedido, String subject, boolean admin) {
+        String dono = pedido.getKeycloakSubject();
+        if (dono == null && pedido.getCliente() != null) dono = pedido.getCliente().getKeycloakSubject();
+        if (!admin && (subject == null || !subject.equals(dono))) throw new ForbiddenException();
+    }
+
+    private String codigo(RastreamentoEntrega r) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(segredoEntrega.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(("entrega:" + r.getTokenEntregador()).getBytes(StandardCharsets.UTF_8));
+            int valor = Math.floorMod(ByteBuffer.wrap(digest).getInt(), 1_000_000);
+            return String.format(Locale.ROOT, "%06d", valor);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Falha ao gerar código de entrega.", e);
+        }
+    }
+
+    private RastreamentoEntrega validarTokenAtivo(String token, boolean escrita) {
         if (token == null || token.isBlank() || token.startsWith("rev_") || token.startsWith("done_") || token.startsWith("inv_")) {
             throw new ResourceNotFoundException("Link de entrega inválido ou já encerrado.");
         }
@@ -182,32 +251,30 @@ public class RastreamentoEntregaService {
         RastreamentoEntrega rastreamento = rastreamentoRepository.findByTokenEntregador(token.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Link de entrega inválido ou revogado."));
 
-        verificarExpiracao(rastreamento);
-
-        if (!"ATIVO".equalsIgnoreCase(rastreamento.getStatusCompartilhamento())) {
-            throw new BusinessValidationException(
-                    "Este link de rastreamento não está mais ativo (" + rastreamento.getStatusCompartilhamento() + ").");
+        if (escrita) {
+            bloquearPedido(rastreamento.getPedido().getId());
+            rastreamentoRepository.getEntityManager().refresh(rastreamento);
+            if (!token.trim().equals(rastreamento.getTokenEntregador())) {
+                throw new ResourceNotFoundException("Link de entrega inválido ou revogado.");
+            }
         }
 
-        Pedido pedido = rastreamento.getPedido();
-        if (pedido != null && ("ENTREGUE".equalsIgnoreCase(pedido.getStatus())
-                || "CANCELADO".equalsIgnoreCase(pedido.getStatus()))) {
-            rastreamento.setStatusCompartilhamento("CONCLUIDO");
-            rastreamento.setConcluidoEm(LocalDateTime.now());
-            rastreamento.setTokenEntregador("inv_" + gerarTokenSeguro());
-            throw new BusinessValidationException("Este pedido já foi finalizado (" + pedido.getStatus() + ").");
+        if (!"ATIVO".equals(statusCompartilhamento(rastreamento))) {
+            throw new BusinessValidationException(
+                    "Este link de rastreamento não está mais ativo (" + statusCompartilhamento(rastreamento) + ").");
+        }
+
+        if (!"ENVIADO".equals(rastreamento.getPedido().getStatus())) {
+            throw new BusinessValidationException("Este pedido não está em entrega.");
         }
 
         return rastreamento;
     }
 
-    private void verificarExpiracao(RastreamentoEntrega rastreamento) {
-        if ("ATIVO".equalsIgnoreCase(rastreamento.getStatusCompartilhamento())
-                && rastreamento.getExpiraEm() != null
-                && LocalDateTime.now().isAfter(rastreamento.getExpiraEm())) {
-            rastreamento.setStatusCompartilhamento("EXPIRADO");
-            rastreamento.setConcluidoEm(LocalDateTime.now());
-        }
+    private String statusCompartilhamento(RastreamentoEntrega r) {
+        if ("ATIVO".equals(r.getStatusCompartilhamento()) && r.getExpiraEm() != null
+                && LocalDateTime.now().isAfter(r.getExpiraEm())) return "EXPIRADO";
+        return r.getStatusCompartilhamento();
     }
 
     private String gerarTokenSeguro() {
@@ -218,32 +285,46 @@ public class RastreamentoEntregaService {
 
     private LinkEntregadorResponseDTO toLinkDTO(RastreamentoEntrega r) {
         Pedido p = r.getPedido();
-        boolean ativo = "ATIVO".equalsIgnoreCase(r.getStatusCompartilhamento());
+        boolean ativo = "ATIVO".equals(statusCompartilhamento(r));
         return new LinkEntregadorResponseDTO(
                 p != null ? p.getId() : null,
                 p != null ? p.getNumeroPedido() : "",
                 p != null ? p.getStatus() : "",
-                r.getStatusCompartilhamento(),
+                statusCompartilhamento(r),
                 ativo ? r.getTokenEntregador() : null,
                 r.getExpiraEm() != null ? r.getExpiraEm().format(ISO) : null,
                 ativo
         );
     }
 
+    private String enderecoDestino(Pedido pedido) {
+        var endereco = pedido.getEnderecoEntrega();
+        if (endereco == null) return null;
+        return "%s, %s · %s · %s/%s".formatted(endereco.logradouro(), endereco.numero(),
+                endereco.bairro(), endereco.cidade(), endereco.uf());
+    }
+
     private RastreamentoResponseDTO toResponseDTO(RastreamentoEntrega r) {
+        return toResponseDTO(r, null);
+    }
+
+    private RastreamentoResponseDTO toResponseDTO(RastreamentoEntrega r, String endereco) {
         Pedido p = r.getPedido();
-        boolean ativo = "ATIVO".equalsIgnoreCase(r.getStatusCompartilhamento());
+        boolean ativo = "ATIVO".equals(statusCompartilhamento(r));
         return new RastreamentoResponseDTO(
                 p != null ? p.getId() : null,
                 p != null ? p.getNumeroPedido() : "",
                 p != null ? p.getStatus() : "",
-                r.getStatusCompartilhamento(),
+                statusCompartilhamento(r),
                 ativo,
-                r.getLatitude(),
-                r.getLongitude(),
-                r.getPrecisaoMetros(),
-                r.getUltimaAtualizacao() != null ? r.getUltimaAtualizacao().format(ISO) : null,
+                ativo ? r.getLatitude() : null,
+                ativo ? r.getLongitude() : null,
+                ativo ? r.getPrecisaoMetros() : null,
+                ativo && r.getUltimaAtualizacao() != null ? r.getUltimaAtualizacao().format(ISO) : null,
                 r.getConcluidoEm() != null ? r.getConcluidoEm().format(ISO) : null,
+                p != null ? p.getLatitudeDestino() : null,
+                p != null ? p.getLongitudeDestino() : null,
+                endereco,
                 r.getExpiraEm() != null ? r.getExpiraEm().format(ISO) : null
         );
     }

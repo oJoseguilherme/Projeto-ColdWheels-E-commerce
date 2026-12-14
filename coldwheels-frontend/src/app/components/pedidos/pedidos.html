@@ -113,14 +113,14 @@
 
                   <mat-menu #statusMenu="matMenu">
                     @for (st of listaStatus; track st) {
-                      <button mat-menu-item (click)="mudarStatus(pedido, st)" [disabled]="pedido.status === st">
-                        {{ st }}
+                      <button mat-menu-item (click)="mudarStatus(pedido, st)" [disabled]="pedido.status === st || pedido.status === 'ENTREGUE' || st === 'ENTREGUE' || (pedido.pixReal && st === 'PENDENTE')">
+                        {{ st === 'ENTREGUE' ? 'Entregue mediante código' : st }}
                       </button>
                     }
                   </mat-menu>
 
                   <mat-menu #rastreioMenu="matMenu">
-                    <button mat-menu-item (click)="iniciarEntregaEGerarLink(pedido)" [disabled]="pedido.status === 'ENTREGUE' || pedido.status === 'CANCELADO'">
+                    <button mat-menu-item (click)="iniciarEntregaEGerarLink(pedido)" [disabled]="pedido.status === 'ENTREGUE' || pedido.status === 'CANCELADO' || (pedido.status === 'PENDENTE' && !!pedido.pagamento)">
                       <mat-icon>play_arrow</mat-icon>
                       <span>Iniciar entrega / Gerar link</span>
                     </button>

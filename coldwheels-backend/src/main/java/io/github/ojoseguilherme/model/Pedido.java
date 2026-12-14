@@ -69,6 +69,35 @@ public class Pedido extends DefaultEntity {
     @Column(name = "tentativa_checkout")
     private UUID tentativaCheckout;
     private String pagamento;
+    @Column(name = "pix_real") private Boolean pixReal;
+    @Column(name = "pix_solicitado") private Boolean pixSolicitado;
+    @Column(name = "pix_id", unique = true) private Long pixId;
+    @Column(name = "pix_cpf", length = 11) private String pixCpf;
+    @Column(name = "pix_status", length = 32) private String pixStatus;
+    @Column(name = "pix_expira_em") private java.time.Instant pixExpiraEm;
+    @Column(name = "latitude_destino") private Double latitudeDestino;
+    @Column(name = "longitude_destino") private Double longitudeDestino;
+
+    public boolean isPixReal() { return Boolean.TRUE.equals(pixReal); }
+    public void setPixReal(boolean valor) { pixReal = valor; }
+    public boolean isPixSolicitado() { return Boolean.TRUE.equals(pixSolicitado); }
+    public void marcarPixSolicitado(java.time.Instant expiracao) {
+        pixSolicitado = true;
+        pixExpiraEm = expiracao;
+    }
+    public java.time.Instant getPixExpiraEm() { return pixExpiraEm; }
+    public Long getPixId() { return pixId; }
+    public void setPixId(Long valor) { pixId = valor; }
+    public String getPixCpf() { return pixCpf; }
+    public void setPixCpf(String valor) { pixCpf = valor; }
+    public String getPixStatus() { return pixStatus; }
+    public void setPixStatus(String valor) { pixStatus = valor; }
+    public Double getLatitudeDestino() { return latitudeDestino; }
+    public Double getLongitudeDestino() { return longitudeDestino; }
+    public void definirDestino(Double latitude, Double longitude) {
+        latitudeDestino = latitude;
+        longitudeDestino = longitude;
+    }
     public void identificarCheckout(UUID tentativa, String pagamento) {
         this.tentativaCheckout = tentativa;
         this.pagamento = pagamento;

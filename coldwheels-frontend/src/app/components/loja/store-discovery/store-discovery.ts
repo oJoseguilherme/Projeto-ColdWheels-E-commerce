@@ -88,21 +88,6 @@ type ModoDescoberta =
             <div class="cw-toggle-cards">
               <label class="cw-toggle-card">
                 <div class="cw-toggle-info">
-                  <span class="cw-full-label">
-                    <span class="cw-bolt">⚡</span><strong>FULL</strong> com frete grátis
-                  </span>
-                  <small>Em carrinhos a partir de R$ 249</small>
-                </div>
-                <input
-                  type="checkbox"
-                  class="cw-switch"
-                  [ngModel]="apenasFull()"
-                  (ngModelChange)="apenasFull.set($event); pagina.set(1)"
-                />
-              </label>
-
-              <label class="cw-toggle-card">
-                <div class="cw-toggle-info">
                   <span class="cw-toggle-main">Frete grátis</span>
                 </div>
                 <input
@@ -135,25 +120,6 @@ type ModoDescoberta =
                 </li>
               </ul>
             </div>
-
-            @if (marcasDisponiveis().length > 0) {
-              <div class="cw-ml-filter-section">
-                <h3>Marca</h3>
-                <ul>
-                  @for (m of marcasDisponiveis(); track m) {
-                    <li>
-                      <button
-                        type="button"
-                        [class.active]="filtroMarca() === m"
-                        (click)="toggleMarca(m)"
-                      >
-                        {{ m }}
-                      </button>
-                    </li>
-                  }
-                </ul>
-              </div>
-            }
 
             <div class="cw-ml-filter-section">
               <h3>Preço</h3>
@@ -188,34 +154,8 @@ type ModoDescoberta =
             </div>
           </aside>
 
-          <!-- Coluna direita: Banner oficial + Ordenação + Grade de resultados -->
+          <!-- Coluna direita: Ordenação + Grade de resultados -->
           <section class="cw-disc-results">
-            <!-- Banner oficial ColdWheels (estilo ML) -->
-            @if (modo() === 'busca') {
-              <div class="cw-official-banner">
-                <div class="cw-banner-left">
-                  <div class="cw-banner-avatar">
-                    <img
-                      src="/api/arquivos/assets/coldwheels-sidebar-logo.webp"
-                      alt="ColdWheels Oficial"
-                    />
-                  </div>
-                  <div class="cw-banner-brand">
-                    <div class="cw-banner-brand-name">
-                      <strong>ColdWheels</strong>
-                      <mat-icon class="cw-verified-badge" aria-label="Loja Oficial">verified</mat-icon>
-                    </div>
-                    <span class="cw-banner-followers">+10 mil colecionadores · Loja Oficial</span>
-                    <a routerLink="/loja/catalogo" class="cw-banner-cta">Ir para a loja</a>
-                  </div>
-                </div>
-                <div class="cw-banner-right">
-                  <span class="cw-banner-kicker">COLEÇÃO GELO 2026</span>
-                  <h2>Miniaturas Die-Cast &amp; Pistas Oficiais</h2>
-                </div>
-              </div>
-            }
-
             <!-- Pílulas de Coleções quando em /loja/colecoes -->
             @if (modo() === 'colecoes' && colecoesDisponiveis().length > 0) {
               <div class="cw-collection-chips">

@@ -6,7 +6,7 @@ import java.util.Map;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import io.github.ojoseguilherme.model.PerfilUsuario;
-import io.github.ojoseguilherme.repository.ClienteRepository;
+import io.github.ojoseguilherme.service.PerfisUsuario;
 import io.github.ojoseguilherme.service.VerificacaoService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -31,9 +31,8 @@ import jakarta.ws.rs.core.Response;
 public class PerfilVerificacaoResource {
 
     @Inject JsonWebToken jwt;
-    @Inject ClienteRepository clientes;
     @Inject VerificacaoService verificacaoService;
-    @Inject io.github.ojoseguilherme.service.EnderecosLoja enderecos;
+    @Inject PerfisUsuario perfis;
 
     public record PerfilResponse(
             String nomeCompleto,
@@ -83,6 +82,18 @@ public class PerfilVerificacaoResource {
             case "enderecoFiscal" -> perfil.enderecoFiscal = limpar(req.valor());
             case "ocupacao" -> perfil.ocupacao = limpar(req.valor());
             case "nomeUsuario" -> perfil.nomeUsuario = limpar(req.valor());
+            case "cpf" -> {
+                String digitos = limpar(req.valor()).replaceAll("[^0-9]", "");
+                if (!cpfValido(digitos)) {
+                    throw new WebApplicationException(
+                            Response.status(Response.Status.BAD_REQUEST)
+                                    .entity(Map.of("erro", "Informe um CPF válido com 11 dígitos."))
+                                    .build());
+                }
+                perfil.cpf = "%s.%s.%s-%s".formatted(
+                        digitos.substring(0, 3), digitos.substring(3, 6),
+                        digitos.substring(6, 9), digitos.substring(9, 11));
+            }
             case "twoFactorAtivo" -> {
                 if (req.twoFactorAtivo() != null) {
                     perfil.twoFactorAtivo = req.twoFactorAtivo();
@@ -189,45 +200,8 @@ public class PerfilVerificacaoResource {
     }
 
     private PerfilUsuario obterOuCriarPerfil() {
-        String sub = jwt.getSubject();
-        enderecos.bloquearConta(sub);
-        PerfilUsuario existente = PerfilUsuario.buscarPorSubject(sub);
-        if (existente != null) {
-            return existente;
-        }
-
-        String nomeJwt = jwt.<String>getClaim("name");
-        String emailJwt = jwt.<String>getClaim("email");
-        String preferredUsername = jwt.<String>getClaim("preferred_username");
-        var clienteOpt = clientes.find("keycloakSubject", sub).firstResultOptional();
-        String nomeCliente = clienteOpt
-                .map(c -> c.getPessoa() != null ? c.getPessoa().getNome() : null)
-                .orElse(null);
-        String cpfCliente = clienteOpt
-                .map(c -> c.getPessoa() != null ? c.getPessoa().getCpf() : null)
-                .orElse(null);
-
-        PerfilUsuario novo = new PerfilUsuario();
-        novo.keycloakSubject = sub;
-        novo.nomeCompleto = (nomeCliente != null && !nomeCliente.isBlank()) ? nomeCliente : (nomeJwt != null ? nomeJwt : "");
-        novo.cpf = cpfCliente != null ? cpfCliente : "";
-        novo.nomePreferencia = novo.nomeCompleto;
-        novo.enderecoFiscal = "";
-        novo.ocupacao = "";
-        novo.emailComunicacao = emailJwt != null ? emailJwt : "";
-        novo.telefone = "";
-        novo.nomeUsuario = (preferredUsername != null && !preferredUsername.contains("@"))
-                ? preferredUsername.toUpperCase()
-                : (emailJwt != null && emailJwt.contains("@")
-                        ? emailJwt.substring(0, emailJwt.indexOf('@')).toUpperCase()
-                        : "COLECIONADOR");
-        novo.nomeVerificado = !novo.nomeCompleto.isBlank();
-        novo.cpfVerificado = novo.cpf != null && !novo.cpf.isBlank();
-        novo.emailVerificado = novo.emailComunicacao != null && !novo.emailComunicacao.isBlank();
-        novo.telefoneVerificado = novo.telefone != null && !novo.telefone.isBlank();
-        novo.twoFactorAtivo = true;
-        novo.persist();
-        return novo;
+        return perfis.obterOuCriar(jwt.getSubject(), jwt.getClaim("name"), jwt.getClaim("email"),
+                jwt.getClaim("preferred_username"));
     }
 
     private PerfilResponse toResponse(PerfilUsuario p) {
@@ -253,5 +227,15 @@ public class PerfilVerificacaoResource {
 
     private String limpar(String s) {
         return s != null ? s.trim() : "";
+    }
+
+    private static boolean cpfValido(String digitos) {
+        if (!digitos.matches("[0-9]{11}") || digitos.chars().distinct().count() == 1) return false;
+        for (int tamanho = 9; tamanho <= 10; tamanho++) {
+            int soma = 0;
+            for (int i = 0; i < tamanho; i++) soma += (digitos.charAt(i) - '0') * (tamanho + 1 - i);
+            if ((soma * 10 % 11) % 10 != digitos.charAt(tamanho) - '0') return false;
+        }
+        return true;
     }
 }

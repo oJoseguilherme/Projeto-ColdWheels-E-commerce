@@ -12,6 +12,8 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import java.util.Map;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -26,6 +28,8 @@ import jakarta.ws.rs.core.Response;
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "Rastreamento", description = "Rastreamento em tempo real de entregas ColdWheels")
 public class RastreamentoResource {
+
+    public record CodigoEntrega(@NotNull @Pattern(regexp = "[0-9]{6}") String codigo) {}
 
     @Inject
     RastreamentoEntregaService service;
@@ -71,6 +75,22 @@ public class RastreamentoResource {
     }
 
     @GET
+    @Path("/pedido/{pedidoId}/codigo")
+    @RolesAllowed({"CLIENTE", "ADMIN"})
+    public Response codigo(@PathParam("pedidoId") Long pedidoId) {
+        return Response.ok(Map.of("codigo", service.codigoParaDono(pedidoId, jwt.getSubject())))
+                .header("Cache-Control", "no-store").build();
+    }
+
+    @PUT
+    @Path("/pedido/{pedidoId}/destino")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"CLIENTE", "ADMIN"})
+    public Response destino(@PathParam("pedidoId") Long pedidoId, @Valid @NotNull AtualizarLocalizacaoRequestDTO dto) {
+        return Response.ok(service.salvarDestino(pedidoId, jwt.getSubject(), identity.hasRole("ADMIN"), dto)).build();
+    }
+
+    @GET
     @Path("/entregador/{token}")
     @PermitAll
     @Operation(summary = "Valida o token exclusivo do entregador e retorna dados básicos do pedido")
@@ -93,7 +113,8 @@ public class RastreamentoResource {
     @Path("/entregador/{token}/concluir")
     @PermitAll
     @Operation(summary = "Encerra o compartilhamento de localização e marca o pedido como ENTREGUE")
-    public Response concluirEntrega(@PathParam("token") String token) {
-        return Response.ok(service.concluirPorToken(token)).build();
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response concluirEntrega(@PathParam("token") String token, @Valid @NotNull CodigoEntrega dto) {
+        return Response.ok(service.concluirPorToken(token, dto.codigo())).build();
     }
 }

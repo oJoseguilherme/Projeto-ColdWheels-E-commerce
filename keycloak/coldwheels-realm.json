@@ -2,6 +2,7 @@
   "realm": "coldwheels",
   "enabled": true,
   "displayName": "ColdWheels",
+  "loginTheme": "coldwheels",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
@@ -77,18 +78,19 @@
       "alias": "google",
       "displayName": "Google",
       "providerId": "google",
-      "enabled": true,
+      "enabled": false,
       "trustEmail": true,
       "storeToken": false,
       "addReadTokenRoleOnCreate": false,
       "authenticateByDefault": false,
       "linkOnly": false,
+      "hideOnLogin": true,
       "firstBrokerLoginFlowAlias": "first broker login",
       "config": {
         "clientId": "${CW_GOOGLE_CLIENT_ID}",
         "clientSecret": "${CW_GOOGLE_CLIENT_SECRET}",
         "defaultScope": "openid profile email",
-        "syncMode": "FORCE"
+        "syncMode": "IMPORT"
       }
     }
   ],

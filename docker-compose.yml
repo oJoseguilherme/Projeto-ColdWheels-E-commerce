@@ -31,6 +31,7 @@ services:
     volumes:
       - keycloak_data:/opt/keycloak/data
       - ./keycloak/coldwheels-realm.json:/opt/keycloak/data/import/coldwheels-realm.json:ro
+      - ./keycloak/themes/coldwheels:/opt/keycloak/themes/coldwheels:ro
 
   rabbitmq:
     image: rabbitmq:4-management

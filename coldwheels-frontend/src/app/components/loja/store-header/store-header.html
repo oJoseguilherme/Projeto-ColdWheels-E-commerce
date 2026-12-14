@@ -123,7 +123,11 @@
         <div class="cw-account-wrap">
           @if (auth.autenticado()) {
             <button type="button" class="cw-user-logged" (click)="menuContaAberto.set(!menuContaAberto())">
-              <span class="cw-avatar">{{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }}</span>
+              <span class="cw-avatar">
+                @if (auth.usuarioAtual()?.fotoPerfilUrl; as foto) {
+                  <img [src]="foto" alt="" referrerpolicy="no-referrer" width="32" height="32" />
+                } @else { {{ auth.usuarioAtual()?.nome?.charAt(0) || 'C' }} }
+              </span>
               <span class="cw-user-name">{{ auth.usuarioAtual()?.nome }}</span>
               <mat-icon style="font-size:18px;width:18px;height:18px;">expand_more</mat-icon>
             </button>
@@ -139,7 +143,6 @@
               <a routerLink="/minha-conta"><mat-icon>dashboard</mat-icon> Minha conta</a>
               <a routerLink="/meus-pedidos"><mat-icon>local_shipping</mat-icon> Meus pedidos</a>
               <a routerLink="/loja/favoritos"><mat-icon>favorite</mat-icon> Favoritos</a>
-              <a routerLink="/pos-venda"><mat-icon>support_agent</mat-icon> Trocas e pós-venda</a>
               <a routerLink="/ajuda"><mat-icon>help_outline</mat-icon> Central de ajuda</a>
               @if (auth.admin()) {
                 <a routerLink="/admin"><mat-icon>admin_panel_settings</mat-icon> Painel Admin</a>

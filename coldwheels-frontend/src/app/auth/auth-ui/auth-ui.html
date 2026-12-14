@@ -241,6 +241,9 @@
                 </button>
               </div>
 
+              <button type="button" class="auth-ui-sugestao" (click)="sugerirSenha()" [disabled]="enviando()">
+                Sugerir senha forte
+              </button>
               @if (senhaTocada || senha.length > 0) {
                 <div class="auth-ui-strength">
                   <div class="auth-ui-strength-bar">
@@ -338,6 +341,9 @@
         </svg>
         <span>{{ entrandoGoogle() ? 'Redirecionando para o Google...' : 'Continuar com o Google' }}</span>
       </button>
+      <p class="auth-ui-google-note">
+        Já tem conta com outro e-mail? Entre nela e vincule o Google em Minha conta → Privacidade e Segurança.
+      </p>
     </div>
   </section>
 

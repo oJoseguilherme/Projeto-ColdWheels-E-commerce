@@ -691,3 +691,5 @@
 @media (max-width: 900px) {
   .cw-mobile-menu-btn { display: inline-flex; }
 }
+
+.cw-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }

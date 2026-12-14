@@ -21,24 +21,12 @@ import { MatIconModule } from '@angular/material/icon';
           </div>
         </div>
 
-        <nav class="cw-gf-col" aria-label="Explorar loja">
-          <h3>Explorar</h3>
-          <a routerLink="/loja/catalogo">Catálogo completo</a>
-          <a routerLink="/loja/categorias">Todas as categorias</a>
-          <a routerLink="/loja/ofertas">Ofertas e promoções</a>
-          <a routerLink="/loja/lancamentos">Lançamentos</a>
-          <a routerLink="/loja/mais-vendidos">Mais vendidos</a>
-          <a routerLink="/loja/colecoes">Coleções</a>
-        </nav>
-
         <nav class="cw-gf-col" aria-label="Minha conta">
           <h3>Minha Conta</h3>
           <a routerLink="/minha-conta">Visão geral</a>
           <a routerLink="/meus-pedidos">Meus pedidos</a>
           <a routerLink="/loja/favoritos">Favoritos</a>
-          <a routerLink="/loja/recentes">Vistos recentemente</a>
           <a routerLink="/loja/carrinho">Meu carrinho</a>
-          <a routerLink="/pos-venda">Trocas e devoluções</a>
         </nav>
 
         <nav class="cw-gf-col" aria-label="Atendimento e políticas">
@@ -76,7 +64,7 @@ import { MatIconModule } from '@angular/material/icon';
       margin: 0 auto;
       padding: 44px 20px 32px;
       display: grid;
-      grid-template-columns: 1.5fr repeat(3, 1fr);
+      grid-template-columns: 1.5fr repeat(2, 1fr);
       gap: 32px;
     }
     .cw-gf-logo {

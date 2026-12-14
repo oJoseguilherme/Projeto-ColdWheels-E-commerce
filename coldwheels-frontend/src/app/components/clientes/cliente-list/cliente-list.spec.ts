@@ -26,11 +26,19 @@ describe('ClienteList', () => {
       id: 1, nome: 'Cliente de teste', email: 'cliente@example.org', municipio: 'Palmas',
       uf: 'TO', dataCadastro: '2026-12-01'
     }]);
+    http.expectOne('/api/clientes/contas-pendentes').flush([
+      { id: 'nova', nome: 'Nova conta', email: 'nova@example.org' }
+    ]);
     http.verify();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('mostra contas criadas antes do cadastro completo', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('nova@example.org');
   });
 
   it('deve carregar a base de clientes', () => {

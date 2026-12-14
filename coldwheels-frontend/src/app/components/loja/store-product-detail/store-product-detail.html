@@ -411,29 +411,6 @@
                 </article>
               }
             </div>
-
-            <form class="cw-review-form" (ngSubmit)="enviarAvaliacao()">
-              <h3>Avaliar este produto</h3>
-              <label>
-                <span>Nota</span>
-                <select name="nota" [(ngModel)]="notaNovaAvaliacao">
-                  <option [ngValue]="5">5 estrelas — Excelente</option>
-                  <option [ngValue]="4">4 estrelas — Muito bom</option>
-                  <option [ngValue]="3">3 estrelas — Bom</option>
-                  <option [ngValue]="2">2 estrelas — Regular</option>
-                  <option [ngValue]="1">1 estrela — Ruim</option>
-                </select>
-              </label>
-              <label>
-                <span>Título</span>
-                <input type="text" name="tituloAv" [(ngModel)]="tituloNovaAvaliacao" placeholder="Resumo da sua opinião" />
-              </label>
-              <label>
-                <span>Comentário</span>
-                <textarea name="comentAv" [(ngModel)]="comentarioNovaAvaliacao" rows="3" placeholder="Conte o que achou do acabamento e da entrega..." required></textarea>
-              </label>
-              <button type="submit" class="cw-btn-buy-now">Publicar avaliação</button>
-            </form>
           </div>
         </section>
       </article>

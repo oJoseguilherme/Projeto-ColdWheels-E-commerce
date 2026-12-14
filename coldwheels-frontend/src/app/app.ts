@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { AuthService } from './auth/auth.service';
 import { SidebarService } from './services/sidebar.service';
 import { I18nService } from './services/i18n.service';
+import { DomTranslatorService } from './services/dom-translator.service';
 import { StoreGlobalUiComponent } from './components/loja/shared/store-global-ui/store-global-ui';
 
 @Component({
@@ -30,6 +31,7 @@ import { StoreGlobalUiComponent } from './components/loja/shared/store-global-ui
 export class App implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly i18n = inject(I18nService);
+  private readonly domTranslator = inject(DomTranslatorService);
   protected readonly title = signal('coldwheels-frontend');
   protected readonly isStoreRoute = signal(true);
 
@@ -60,6 +62,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.domTranslator.iniciar();
     this.atualizarModoRota(this.router.url);
     this.auth.carregar().subscribe();
 

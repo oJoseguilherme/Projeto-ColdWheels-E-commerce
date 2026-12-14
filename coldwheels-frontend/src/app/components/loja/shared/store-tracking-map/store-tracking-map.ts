@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   AfterViewInit,
   Component,
+  DestroyRef,
   ElementRef,
   Input,
   OnChanges,
@@ -14,7 +15,8 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import * as L from 'leaflet';
-import { Subscription, catchError, interval, of, startWith, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, catchError, exhaustMap, interval, of, startWith } from 'rxjs';
 import {
   RastreamentoEntregaDTO,
   RastreamentoService
@@ -48,7 +50,7 @@ import {
           </div>
         </div>
 
-        @if (temCoordenadas()) {
+        @if (dados()?.latitude != null) {
           <button type="button" class="cw-center-btn" (click)="centralizarNoEntregador()">
             <mat-icon>my_location</mat-icon>
             <span>Centralizar no entregador</span>
@@ -73,35 +75,33 @@ import {
         </div>
       }
 
+      @if (dados(); as pedido) {
+        @if (pedido.enderecoDestino) { <p><strong>Destino:</strong> {{ pedido.enderecoDestino }}</p> }
+        @if (mostrarCodigo && pedido.ativo) {
+          <div class="cw-map-actions">
+            <button type="button" class="cw-center-btn" (click)="consultarCodigo()">
+              <mat-icon>pin</mat-icon> {{ codigoEntrega() ? 'Ocultar código' : 'Ver código da entrega' }}
+            </button>
+            @if (codigoEntrega(); as codigo) {
+              <p role="status">Informe ao entregador somente ao receber o pedido: <strong>{{ codigo }}</strong></p>
+            }
+          </div>
+        }
+      }
+      @if (erroAcao()) { <p class="cw-map-alert err" role="alert">{{ erroAcao() }}</p> }
       @if (!erroAcesso()) {
         <div class="cw-map-stage">
-          <div #mapContainer class="cw-leaflet-box" [class.hidden-map]="!temCoordenadas()"></div>
-
-          @if (!temCoordenadas()) {
-            <div class="cw-map-waiting">
-              <mat-icon>
-                {{ dados()?.statusCompartilhamento === 'CONCLUIDO' ? 'verified' : 'local_shipping' }}
-              </mat-icon>
-              @if (dados()?.statusCompartilhamento === 'NAO_INICIADO') {
-                <strong>Rastreamento ainda não iniciado</strong>
-                <p>Assim que o pedido sair para entrega, a localização real do entregador aparecerá aqui.</p>
-              } @else if (dados()?.statusCompartilhamento === 'CONCLUIDO') {
-                <strong>Entrega concluída</strong>
-                <p>O compartilhamento de localização foi encerrado após a conclusão da entrega.</p>
-              } @else if (dados()?.statusCompartilhamento === 'REVOGADO' || dados()?.statusCompartilhamento === 'EXPIRADO') {
-                <strong>Compartilhamento encerrado</strong>
-                <p>Este link de rastreamento não está mais ativo.</p>
-              } @else {
-                <strong>Aguardando sinal de GPS do entregador...</strong>
-                <p>O mapa será exibido automaticamente assim que a primeira coordenada real for recebida (atualização a cada 3s).</p>
-              }
-            </div>
-          }
+          <div #mapContainer class="cw-leaflet-box" aria-label="Mapa de rastreamento"></div>
         </div>
+        @if (dados()?.ativo && dados()?.latitude == null) { <p role="status">Aguardando o GPS do entregador.</p> }
       }
     </section>
   `,
   styles: [`
+    .cw-map-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .cw-map-actions p { margin: 0; }
+    .cw-center-btn:disabled { opacity: .55; cursor: not-allowed; }
+
     .cw-map-wrapper {
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -185,35 +185,22 @@ import {
       height: 380px;
       z-index: 1;
     }
-    .cw-leaflet-box.hidden-map {
-      visibility: hidden;
-      position: absolute;
-      inset: 0;
-    }
-    .cw-map-waiting {
-      min-height: 360px;
-      padding: 32px 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 8px;
-      color: #475569;
-    }
-    .cw-map-waiting mat-icon { font-size: 46px; width: 46px; height: 46px; color: #0284c7; }
-    .cw-map-waiting strong { font-size: 1.02rem; color: #0f172a; }
-    .cw-map-waiting p { margin: 0; max-width: 440px; font-size: 0.88rem; line-height: 1.5; }
   `]
 })
 export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private readonly rastreamentoService = inject(RastreamentoService);
 
   @Input({ required: true }) pedidoId!: number;
+  @Input() mostrarCodigo = false;
+  private readonly destroyRef = inject(DestroyRef);
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
 
   readonly dados = signal<RastreamentoEntregaDTO | null>(null);
-  readonly temCoordenadas = signal(false);
+  readonly codigoEntrega = signal('');
+  readonly erroAcao = signal('');
+  readonly editando = signal(false);
+  readonly salvando = signal(false);
+  readonly destinoSelecionado = signal<L.LatLng | null>(null);
   readonly ultimaHora = signal('');
   readonly falhaConexao = signal(false);
   readonly localizacaoDesatualizada = signal(false);
@@ -221,10 +208,15 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
 
   private map: L.Map | null = null;
   private marker: L.CircleMarker | null = null;
+  private destinoMarker?: L.Marker;
+  private destinoRascunho?: L.Marker;
+  private destinoGeocodificado: L.LatLng | null = null;
+  private enderecoGeocodificado = '';
+  private geocodificando = false;
   private accuracyCircle: L.Circle | null = null;
   private pollingSub: Subscription | null = null;
   private viewReady = false;
-  private centralizadoInicial = false;
+  private enquadramentoAplicado: 'nenhum' | 'um' | 'ambos' = 'nenhum';
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -233,17 +225,21 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['pedidoId'] && this.viewReady) {
-      this.centralizadoInicial = false;
+      this.enquadramentoAplicado = 'nenhum';
+      this.destinoGeocodificado = null;
+      this.enderecoGeocodificado = '';
+      this.geocodificando = false;
+      this.codigoEntrega.set('');
+      this.erroAcao.set('');
+      this.cancelarEdicao();
+      this.removerMapa();
       this.iniciarPolling();
     }
   }
 
   ngOnDestroy(): void {
     this.encerrarPolling();
-    if (this.map) {
-      this.map.remove();
-      this.map = null;
-    }
+    this.removerMapa();
   }
 
   textoStatus(): string {
@@ -268,13 +264,14 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
   private iniciarPolling(): void {
     this.encerrarPolling();
     this.erroAcesso.set('');
+    this.dados.set(null);
     this.falhaConexao.set(false);
     if (!this.pedidoId || this.pedidoId <= 0) return;
 
     this.pollingSub = interval(3000)
       .pipe(
         startWith(0),
-        switchMap(() =>
+        exhaustMap(() =>
           this.rastreamentoService.consultarLocalizacaoPedido(this.pedidoId).pipe(
             catchError((err: HttpErrorResponse) => {
               if (err.status === 401 || err.status === 403) {
@@ -294,6 +291,7 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
       .subscribe((res) => {
         if (!res) return;
         this.falhaConexao.set(false);
+        if (!res.ativo || res.expiraEm !== this.dados()?.expiraEm) this.codigoEntrega.set('');
         this.dados.set(res);
         this.atualizarMapa(res);
 
@@ -307,71 +305,232 @@ export class StoreTrackingMapComponent implements AfterViewInit, OnChanges, OnDe
           }
         }
 
-        // Encerra o polling automaticamente quando a entrega for concluída, revogada ou expirada
-        if (
-          res.statusCompartilhamento === 'CONCLUIDO' ||
-          res.statusCompartilhamento === 'REVOGADO' ||
-          res.statusCompartilhamento === 'EXPIRADO'
-        ) {
+        if (res.statusPedido === 'ENTREGUE' || res.statusPedido === 'CANCELADO') {
+          this.cancelarEdicao();
           this.encerrarPolling();
         }
       });
   }
 
-  private atualizarMapa(res: RastreamentoEntregaDTO): void {
-    if (res.latitude == null || res.longitude == null) {
-      this.temCoordenadas.set(false);
+  consultarCodigo(): void {
+    this.erroAcao.set('');
+    if (this.codigoEntrega()) {
+      this.codigoEntrega.set('');
       return;
     }
+    const pedido = this.pedidoId;
+    const validade = this.dados()?.expiraEm;
+    this.rastreamentoService.consultarCodigo(pedido).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ codigo }) => {
+        if (pedido === this.pedidoId && this.dados()?.ativo && validade === this.dados()?.expiraEm) this.codigoEntrega.set(codigo);
+      },
+      error: err => this.erroAcao.set(err.error?.message || 'Não foi possível consultar o código deste pedido.')
+    });
+  }
 
-    this.temCoordenadas.set(true);
-    const latLng: L.LatLngExpression = [res.latitude, res.longitude];
+  alternarEdicao(): void {
+    this.erroAcao.set('');
+    if (this.editando()) this.cancelarEdicao();
+    else this.editando.set(true);
+  }
+
+  usarCentro(): void {
+    if (this.map) this.selecionarDestino(this.map.getCenter());
+  }
+
+  usarLocalizacao(): void {
+    this.erroAcao.set('');
+    if (!navigator.geolocation) {
+      this.erroAcao.set('Localização indisponível. Selecione o endereço no mapa.');
+      return;
+    }
+    const pedido = this.pedidoId;
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (pedido !== this.pedidoId || !this.editando()) return;
+      const ponto = L.latLng(coords.latitude, coords.longitude);
+      this.map?.setView(ponto, 17);
+      this.selecionarDestino(ponto);
+    }, () => {
+      if (pedido === this.pedidoId && this.editando()) {
+        this.erroAcao.set('Não foi possível obter sua localização. Selecione o endereço no mapa.');
+      }
+    }, { enableHighAccuracy: true, timeout: 8000 });
+  }
+
+  confirmarDestino(): void {
+    const destino = this.destinoSelecionado();
+    if (!destino || this.salvando()) return;
+    const pedido = this.pedidoId;
+    this.salvando.set(true);
+    this.erroAcao.set('');
+    this.rastreamentoService.salvarDestino(pedido, +destino.lat.toFixed(6), +destino.lng.toFixed(6))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: dados => {
+          this.salvando.set(false);
+          if (pedido !== this.pedidoId) return;
+          this.cancelarEdicao();
+          this.enquadramentoAplicado = 'nenhum';
+          this.dados.set(dados);
+          this.atualizarMapa(dados);
+        },
+        error: err => {
+          this.salvando.set(false);
+          if (pedido === this.pedidoId) this.erroAcao.set(err.error?.message || 'Não foi possível salvar o destino.');
+        }
+      });
+  }
+
+  private selecionarDestino(ponto: L.LatLng): void {
+    if (!this.editando() || !this.map) return;
+    const normalizado = ponto.wrap();
+    this.destinoSelecionado.set(normalizado);
+    if (this.destinoRascunho) this.destinoRascunho.setLatLng(normalizado);
+    else this.destinoRascunho = this.criarPin(normalizado, 'Destino a salvar', 0.65);
+  }
+
+  private cancelarEdicao(): void {
+    this.editando.set(false);
+    this.destinoSelecionado.set(null);
+    this.destinoRascunho?.remove();
+    this.destinoRascunho = undefined;
+  }
+
+  private criarPin(latLng: L.LatLngExpression, titulo: string, opacity = 1): L.Marker {
+    return L.marker(latLng, {
+      title: titulo,
+      alt: titulo,
+      opacity,
+      icon: L.divIcon({
+        className: '',
+        html:
+          '<div style="width:36px;height:36px;border-radius:50%;background:#15803d;border:3px solid #ffffff;box-shadow:0 4px 12px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:center;" aria-hidden="true">' +
+          '<svg width="19" height="19" viewBox="0 0 24 24" fill="#ffffff" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M12 3L2 12h3v8h5v-6h4v6h5v-8h3L12 3z"/>' +
+          '</svg></div>',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      })
+    }).bindTooltip(titulo, { direction: 'top', offset: [0, -16] }).addTo(this.map!);
+  }
+
+  private async geocodificarEnderecoSeNecessario(res: RastreamentoEntregaDTO): Promise<void> {
+    if (res.latitudeDestino != null && res.longitudeDestino != null) return;
+    const endereco = res.enderecoDestino?.trim();
+    if (!endereco || endereco === this.enderecoGeocodificado || this.geocodificando) return;
+
+    this.geocodificando = true;
+    this.enderecoGeocodificado = endereco;
+    const pedidoAtual = this.pedidoId;
+
+    // Formato recebido do backend: "logradouro, numero · bairro · cidade/uf"
+    const partes = endereco.split('·').map((p) => p.trim()).filter(Boolean);
+    const ruaNumero = partes[0] ?? '';
+    const rua = ruaNumero.split(',')[0]?.trim() ?? '';
+    const bairro = partes.length >= 3 ? partes[1] : '';
+    const cidadeUf = partes[partes.length - 1]?.replace('/', ', ') ?? '';
+
+    const consultas = Array.from(
+      new Set(
+        [
+          [ruaNumero, bairro, cidadeUf, 'Brasil'].filter(Boolean).join(', '),
+          [rua, cidadeUf, 'Brasil'].filter(Boolean).join(', '),
+          [bairro, cidadeUf, 'Brasil'].filter(Boolean).join(', '),
+          [cidadeUf, 'Brasil'].filter(Boolean).join(', ')
+        ].filter((q) => q.length > 8)
+      )
+    );
+
+    try {
+      for (const q of consultas) {
+        if (pedidoAtual !== this.pedidoId) return;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`;
+        const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+        if (!resp.ok) continue;
+        const itens = (await resp.json()) as Array<{ lat?: string; lon?: string }>;
+        const primeiro = itens?.[0];
+        const lat = Number(primeiro?.lat);
+        const lon = Number(primeiro?.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          if (pedidoAtual !== this.pedidoId) return;
+          this.destinoGeocodificado = L.latLng(lat, lon);
+          const dadosAtuais = this.dados();
+          if (dadosAtuais && dadosAtuais.pedidoId === pedidoAtual) {
+            this.atualizarMapa(dadosAtuais);
+          }
+          return;
+        }
+      }
+    } catch {
+      // Falha silenciosa de rede na geocodificação; o usuário ainda pode marcar manualmente no mapa.
+    } finally {
+      this.geocodificando = false;
+    }
+  }
+
+  private atualizarMapa(res: RastreamentoEntregaDTO): void {
+    const entregador = res.latitude == null || res.longitude == null ? null : L.latLng(res.latitude, res.longitude);
+    const destinoSalvo = res.latitudeDestino == null || res.longitudeDestino == null ? null : L.latLng(res.latitudeDestino, res.longitudeDestino);
+    const destino = destinoSalvo ?? this.destinoGeocodificado;
+
+    if (!destinoSalvo && res.enderecoDestino) {
+      void this.geocodificarEnderecoSeNecessario(res);
+    }
 
     if (!this.map && this.mapContainer) {
-      this.map = L.map(this.mapContainer.nativeElement, {
-        center: latLng,
-        zoom: 16,
-        zoomControl: true
-      });
-
+      this.map = L.map(this.mapContainer.nativeElement, { center: [-14.2, -51.9], zoom: 4 });
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(this.map);
-
-      this.accuracyCircle = L.circle(latLng, {
-        radius: Math.max(res.precisaoMetros ?? 15, 5),
-        color: '#0284c7',
-        fillColor: '#38bdf8',
-        fillOpacity: 0.18,
-        weight: 1.5
-      }).addTo(this.map);
-
-      this.marker = L.circleMarker(latLng, {
-        radius: 10,
-        color: '#ffffff',
-        weight: 3,
-        fillColor: '#0284c7',
-        fillOpacity: 1
-      })
-        .bindTooltip('Entregador ColdWheels', { direction: 'top' })
-        .addTo(this.map);
-
-      this.centralizadoInicial = true;
       setTimeout(() => this.map?.invalidateSize(), 60);
-      return;
+    }
+    if (!this.map) return;
+
+    const tituloDestino = res.enderecoDestino ? `Destino: ${res.enderecoDestino}` : 'Destino da entrega';
+    if (destino) {
+      if (this.destinoMarker) {
+        this.destinoMarker.setLatLng(destino);
+        this.destinoMarker.setTooltipContent(tituloDestino);
+      } else {
+        this.destinoMarker = this.criarPin(destino, tituloDestino);
+      }
     }
 
-    // Atualiza a posição sem recarregar o mapa inteiro
-    this.marker?.setLatLng(latLng);
-    if (this.accuracyCircle) {
-      this.accuracyCircle.setLatLng(latLng);
-      this.accuracyCircle.setRadius(Math.max(res.precisaoMetros ?? 15, 5));
+    if (!entregador) {
+      this.marker?.remove();
+      this.accuracyCircle?.remove();
+      this.marker = null;
+      this.accuracyCircle = null;
+    } else {
+      const raio = Math.max(res.precisaoMetros ?? 15, 5);
+      if (this.marker && this.accuracyCircle) {
+        this.marker.setLatLng(entregador);
+        this.accuracyCircle.setLatLng(entregador).setRadius(raio);
+      } else {
+        this.accuracyCircle = L.circle(entregador, { radius: raio, color: '#0284c7', fillOpacity: .16 }).addTo(this.map);
+        this.marker = L.circleMarker(entregador, { radius: 9, color: '#fff', fillColor: '#0284c7', fillOpacity: 1 })
+          .bindTooltip('Entregador ColdWheels').addTo(this.map);
+      }
     }
-    if (!this.centralizadoInicial && this.map) {
-      this.map.setView(latLng, 16);
-      this.centralizadoInicial = true;
+
+    if (!this.editando() && (destino || entregador)) {
+      if (destino && entregador && this.enquadramentoAplicado !== 'ambos') {
+        this.map.fitBounds(L.latLngBounds([destino, entregador]), { padding: [56, 56], maxZoom: 16, animate: true });
+        this.enquadramentoAplicado = 'ambos';
+      } else if (this.enquadramentoAplicado === 'nenhum') {
+        this.map.setView((destino ?? entregador)!, 16, { animate: true });
+        this.enquadramentoAplicado = 'um';
+      }
     }
+  }
+
+  private removerMapa(): void {
+    this.map?.remove();
+    this.map = null;
+    this.marker = null;
+    this.accuracyCircle = null;
+    this.destinoMarker = undefined;
+    this.destinoRascunho = undefined;
   }
 
   private encerrarPolling(): void {

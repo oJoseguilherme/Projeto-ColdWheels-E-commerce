@@ -16,7 +16,7 @@ public class ApiSecurityFilter implements ContainerResponseFilter {
         String caminho = request.getUriInfo().getPath().replaceFirst("^/", "");
         if (caminho.startsWith("auth/") || caminho.startsWith("perfil/")
                 || caminho.startsWith("minha-conta/") || caminho.equals("pedidos/meus")
-                || caminho.startsWith("pedidos/meus/")) {
+                || caminho.startsWith("pedidos/meus/") || caminho.startsWith("rastreamento/")) {
             response.getHeaders().putSingle(HttpHeaders.CACHE_CONTROL.toString(), "no-store");
         }
     }

@@ -125,14 +125,14 @@ export const routes: Routes = [
   { path: 'minha-conta/seguranca', component: StoreAccountComponent, canActivate: [acesso], data: { acesso: 'conta', abaConta: 'seguranca' }, title: 'Privacidade e Segurança — ColdWheels' },
 
   // 7. Pedidos e acompanhamento
-  { path: 'meus-pedidos', component: StoreOrdersComponent, title: 'Meus Pedidos — ColdWheels' },
-  { path: 'meus-pedidos/:id', component: StoreOrdersComponent, title: 'Detalhes do Pedido — ColdWheels' },
+  { path: 'meus-pedidos', component: StoreOrdersComponent, canActivate: [acesso], data: { acesso: 'conta' }, title: 'Meus Pedidos — ColdWheels' },
+  { path: 'meus-pedidos/:id', component: StoreOrdersComponent, canActivate: [acesso], data: { acesso: 'conta' }, title: 'Detalhes do Pedido — ColdWheels' },
   { path: 'rastrear/:pedidoId', component: StoreLiveTrackingPageComponent, canActivate: [acesso], data: { acesso: 'autenticado' }, title: 'Rastreamento em Tempo Real — ColdWheels' },
   { path: 'entrega/:token', component: EntregaEntregadorComponent, title: 'Entrega em Andamento — ColdWheels' },
 
   // 8. Pós-venda
-  { path: 'pos-venda', component: StorePostsaleComponent, title: 'Central de Pós-venda — ColdWheels' },
-  { path: 'pos-venda/:pedidoId', component: StorePostsaleComponent, title: 'Solicitação de Pós-venda — ColdWheels' },
+  { path: 'pos-venda', component: StorePostsaleComponent, canActivate: [acesso], data: { acesso: 'conta' }, title: 'Central de Pós-venda — ColdWheels' },
+  { path: 'pos-venda/:pedidoId', component: StorePostsaleComponent, canActivate: [acesso], data: { acesso: 'conta' }, title: 'Solicitação de Pós-venda — ColdWheels' },
 
   // 9. Atendimento e páginas institucionais
   { path: 'ajuda', component: StoreInstitutionalComponent, data: { instPagina: 'ajuda' }, title: 'Central de Ajuda — ColdWheels' },

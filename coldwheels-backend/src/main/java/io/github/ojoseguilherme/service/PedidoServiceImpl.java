@@ -38,6 +38,8 @@ import jakarta.ws.rs.ForbiddenException;
 public class PedidoServiceImpl implements PedidoService {
 
     @Inject EnderecosLoja enderecos;
+    @Inject PagamentoPix pix;
+    @Inject EstoquePedido estoquePedido;
 
     @Inject
     PedidoRepository pedidoRepository;
@@ -126,21 +128,29 @@ public class PedidoServiceImpl implements PedidoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado com id: " + id));
         String novoStatus = dto.status().toUpperCase(Locale.ROOT);
         validarStatus(novoStatus);
+        if (novoStatus.equals(pedido.getStatus())) return toResponseDTO(pedido);
+        if ("ENTREGUE".equals(novoStatus) || "ENTREGUE".equals(pedido.getStatus())) {
+            throw new BusinessValidationException("A conclusão depende do código de entrega do cliente.");
+        }
+        if (pedido.isPixReal()) {
+            if ("CANCELADO".equals(novoStatus)) pix.validarCancelamento(pedido);
+            if ("PENDENTE".equals(novoStatus)) {
+                throw new BusinessValidationException("O status do pagamento Pix não pode voltar para pendente.");
+            }
+        }
         if ("CANCELADO".equals(pedido.getStatus()) && !"CANCELADO".equals(novoStatus)) {
             throw new BusinessValidationException("Um pedido cancelado não pode ser reaberto.");
         }
-        if ("CANCELADO".equals(novoStatus) && pedido.temReserva()) {
-            devolverEstoque(pedido);
-            pedido.setEstoqueReservado(false);
+        if ("ENVIADO".equals(pedido.getStatus()) && !"CANCELADO".equals(novoStatus)) {
+            throw new BusinessValidationException("Um pedido enviado só pode ser concluído com o código de entrega.");
         }
+        if ("CANCELADO".equals(novoStatus)) estoquePedido.liberarReserva(pedido);
         if (pedido.getValores() != null && "PENDENTE".equals(pedido.getStatus())
                 && ("ENVIADO".equals(novoStatus) || "ENTREGUE".equals(novoStatus))) {
             throw new BusinessValidationException("Confirme o pagamento antes de enviar o pedido.");
         }
         pedido.setStatus(novoStatus);
-        if ("ENTREGUE".equals(novoStatus)) {
-            rastreamentoEntregaService.encerrarSeExistir(id, "CONCLUIDO");
-        } else if ("CANCELADO".equals(novoStatus)) {
+        if ("CANCELADO".equals(novoStatus)) {
             rastreamentoEntregaService.encerrarSeExistir(id, "REVOGADO");
         }
         return toResponseDTO(pedido);
@@ -183,12 +193,16 @@ public class PedidoServiceImpl implements PedidoService {
         pedido.setEmailComprador(emailToken);
         pedido.setStatus("PENDENTE");
         pedido.setDataPedido(LocalDateTime.now());
+        if ("PIX".equals(dto.pagamento())) pix.preparar(pedido, keycloakSubject);
         BigDecimal subtotal = adicionarItens(pedido, dto.itens(), true);
         ValoresCheckout valores = ValoresCheckout.calcular(subtotal, dto.modalidade(), dto.cupom());
         if (valores.total().compareTo(dto.totalEsperado()) != 0) {
             throw new BusinessValidationException("O valor da compra mudou. Atualize os itens do carrinho antes de confirmar.");
         }
         pedido.definirEntrega(endereco.dados, valores);
+        if (endereco.dados.latitude() != null && endereco.dados.longitude() != null) {
+            pedido.definirDestino(endereco.dados.latitude(), endereco.dados.longitude());
+        }
         pedidoRepository.persist(pedido);
         return toResponseDTO(pedido);
     }
@@ -251,19 +265,6 @@ public class PedidoServiceImpl implements PedidoService {
         return disponivel - quantidade;
     }
 
-    private void devolverEstoque(Pedido pedido) {
-        // Mesma ordem de bloqueio usada pela reserva. O incremento ocorre no banco.
-        var ordem = Comparator.comparing((ItemPedido item) -> item.getCarrinho() == null)
-                .thenComparing(item -> item.getCarrinho() != null ? item.getCarrinho().getId() : item.getPista().getId());
-        for (var item : pedido.getItens().stream().sorted(ordem).toList()) {
-            if (item.getCarrinho() != null) {
-                carrinhoRepository.update("estoque = estoque + ?1 where id = ?2", item.getQuantidade(), item.getCarrinho().getId());
-            } else {
-                pistaRepository.update("estoque = estoque + ?1 where id = ?2", item.getQuantidade(), item.getPista().getId());
-            }
-        }
-    }
-
     private PedidoResponseDTO toResponseDTO(Pedido pedido) {
         String nomeCliente = (pedido.getCliente() != null && pedido.getCliente().getPessoa() != null)
                 ? pedido.getCliente().getPessoa().getNome()
@@ -315,7 +316,7 @@ public class PedidoServiceImpl implements PedidoService {
             itensTotais,
             (pedido.getValores() == null ? quantiaTotal : pedido.getValores().total()).doubleValue(),
             pedido.getStatus(),
-            itensDTO, pedido.getEnderecoEntrega(), pedido.getValores(), pedido.getPagamento()
+            itensDTO, pedido.getEnderecoEntrega(), pedido.getValores(), pedido.getPagamento(), pedido.isPixReal()
         );
     }
 }
