@@ -4,6 +4,7 @@ import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.jboss.logging.Logger;
 
 import io.quarkus.mailer.Mail;
+import io.quarkus.mailer.MailerName;
 import io.quarkus.mailer.reactive.ReactiveMailer;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.json.JsonObject;
@@ -17,6 +18,10 @@ public class VerificacaoConsumer {
 
     @Inject
     ReactiveMailer mailer;
+
+    @Inject
+    @MailerName("mailpit")
+    ReactiveMailer mailpitMailer;
 
     @Incoming("verificacao-in")
     public Uni<Void> consumirCodigo(JsonObject payload) {
@@ -59,10 +64,23 @@ public class VerificacaoConsumer {
             </html>
             """.formatted(escaparHtml(nomeUsuario), tituloAcao, escaparHtml(canal), codigo, expiraMinutos);
 
-        return mailer.send(Mail.withHtml(destinoEmail, assunto, html))
+        boolean ehDominioLocal = destinoEmail != null && destinoEmail.toLowerCase().endsWith(".local");
+
+        Uni<Void> envioMailpit = mailpitMailer.send(Mail.withHtml(destinoEmail, assunto, html))
+                .onFailure().invoke(e -> LOG.warnf("Falha ao enviar cópia ao Mailpit (causa=%s)", e.getClass().getSimpleName()))
+                .onFailure().recoverWithNull();
+
+        if (ehDominioLocal) {
+            return envioMailpit;
+        }
+
+        Uni<Void> envioExterno = mailer.send(Mail.withHtml(destinoEmail, assunto, html))
                 .invoke(() -> LOG.debugf("Código enviado (finalidade=%s)", finalidade))
                 .onFailure().invoke(e -> LOG.warnf("Falha no envio do código (finalidade=%s, causa=%s)",
-                        finalidade, e.getClass().getSimpleName()));
+                        finalidade, e.getClass().getSimpleName()))
+                .onFailure().recoverWithNull();
+
+        return Uni.combine().all().unis(envioMailpit, envioExterno).discardItems();
     }
 
     private String descreverFinalidade(String finalidade) {
