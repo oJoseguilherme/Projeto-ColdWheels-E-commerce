@@ -269,7 +269,11 @@ type AbaConta =
                             <button type="button" class="cw-verif-channel" [disabled]="enviandoOtp()"
                               (click)="solicitarOtp()">
                               <span class="cw-ch-circle"><mat-icon>mail_outline</mat-icon></span>
-                              Enviar código por e-mail
+                              <div>
+                                <strong>{{ enviandoOtp() ? 'Enviando código...' : 'Enviar código por e-mail' }}</strong>
+                                <span>Receba o código de 6 dígitos na sua caixa de entrada</span>
+                              </div>
+                              <mat-icon class="cw-ml-chevron">chevron_right</mat-icon>
                             </button>
                           </div>
 
@@ -890,22 +894,25 @@ type AbaConta =
     .cw-verif-channels {
       display: flex;
       flex-direction: column;
+      gap: 14px;
     }
     .cw-verif-channel {
       width: 100%;
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 15px 6px;
-      border: none;
-      border-bottom: 1px solid #f1f5f9;
-      background: transparent;
+      padding: 14px 16px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.95rem;
+      font-weight: 700;
       text-align: left;
       cursor: pointer;
-      transition: background-color 0.14s ease;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
     }
-    .cw-verif-channel:last-child { border-bottom: none; }
-    .cw-verif-channel:hover { background: #f8fafc; }
+    .cw-verif-channel:hover { background: #f0f9ff; border-color: #0284c7; }
     .cw-verif-channel:disabled { opacity: 0.6; cursor: wait; }
     .cw-ch-circle {
       width: 44px;

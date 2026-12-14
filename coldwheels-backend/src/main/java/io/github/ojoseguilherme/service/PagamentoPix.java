@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.time.Instant;
@@ -35,6 +36,7 @@ public class PagamentoPix {
     @Inject MercadoPagoClient provedor;
     @Inject EstoquePedido estoquePedido;
     @ConfigProperty(name = "coldwheels.pix.webhook-secret") Optional<String> segredo;
+    @ConfigProperty(name = "coldwheels.pix.webhook-url") Optional<String> webhookUrl;
 
     public record Cobranca(String status, String statusPedido, String qrCode, String qrCodeBase64) {}
 
@@ -80,13 +82,17 @@ public class PagamentoPix {
         String cpf = pedido.getPixCpf();
         // O CPF e a chave são definidos antes da chamada ao provedor para repetir exatamente a mesma solicitação em caso de timeout.
         if (cpf == null || cpf.isBlank()) throw new BusinessValidationException("CPF do pagador indisponível.");
-        var dados = provedor.criar("coldwheels-pix-" + pedido.getNumeroPedido(), Map.of(
-                "transaction_amount", pedido.getValores().total(),
-                "description", "Pedido " + pedido.getNumeroPedido(),
-                "payment_method_id", "pix",
-                "date_of_expiration", HORARIO_PIX.format(pedido.getPixExpiraEm()),
-                "external_reference", pedido.getNumeroPedido(),
-                "payer", Map.of("email", pedido.getEmailComprador(), "identification", Map.of("type", "CPF", "number", cpf))));
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("transaction_amount", pedido.getValores().total());
+        payload.put("description", "Pedido " + pedido.getNumeroPedido());
+        payload.put("payment_method_id", "pix");
+        payload.put("date_of_expiration", HORARIO_PIX.format(pedido.getPixExpiraEm()));
+        payload.put("external_reference", pedido.getNumeroPedido());
+        payload.put("payer", Map.of("email", pedido.getEmailComprador(), "identification", Map.of("type", "CPF", "number", cpf)));
+        webhookUrl.map(String::trim).filter(u -> u.startsWith("https://"))
+                .ifPresent(u -> payload.put("notification_url", u));
+
+        var dados = provedor.criar("coldwheels-pix-" + pedido.getNumeroPedido(), payload);
         long transacao = dados.path("id").asLong();
         if (transacao <= 0) throw new BusinessValidationException("O provedor não retornou a identificação do Pix.");
         conferir(pedido, dados);

@@ -298,7 +298,10 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
                           <span>{{ end.logradouro }}, {{ end.numero }} {{ end.complemento ? '· ' + end.complemento : '' }}</span>
                           <span>{{ end.bairro }} · {{ end.cidade }}/{{ end.uf }} · CEP {{ end.cep }}</span>
                         </div>
-                        <button type="button" class="cw-btn-link" (click)="$event.stopPropagation(); editarEndereco(end)">Editar</button>
+                        <div class="cw-addr-actions">
+                          <button type="button" class="cw-btn-link" (click)="$event.stopPropagation(); editarEndereco(end)">Editar</button>
+                          <button type="button" class="cw-btn-link cw-btn-link-danger" (click)="$event.stopPropagation(); excluirEndereco(end)">Excluir</button>
+                        </div>
                       </div>
                     }
                   </div>
@@ -670,6 +673,9 @@ type EtapaCheckout = 1 | 2 | 3 | 4;
     .cw-addr-card.active, .cw-ship-card.active { border-color: #0284c7; background: #f0f9ff; }
     .cw-addr-body { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; color: #475569; }
     .cw-addr-body strong { color: #0f172a; }
+    .cw-addr-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .cw-btn-link-danger { color: #dc2626 !important; }
+    .cw-btn-link-danger:hover { text-decoration: underline; }
     .cw-ship-card div { flex: 1; display: flex; flex-direction: column; font-size: 0.88rem; }
     .cw-ship-card small { color: #64748b; }
     .cw-ship-price { font-weight: 700; color: #00a650; }
@@ -1141,6 +1147,29 @@ export class StoreCheckoutComponent implements OnInit {
     this.enderecoEditandoId.set(end.id);
     this.endForm = { ...end };
     this.formEnderecoAberto.set(true);
+  }
+
+  async excluirEndereco(end: EnderecoCliente): Promise<void> {
+    const ok = await this.ui.confirmar({
+      titulo: 'Excluir endereço',
+      mensagem: `Deseja apagar o endereço "${end.apelido || end.logradouro}"?`,
+      confirmarTexto: 'Excluir',
+      perigoso: true
+    });
+    if (!ok) return;
+    try {
+      await this.enderecos.remover(end.id);
+      const restantes = this.enderecos.itens();
+      if (restantes.length === 0) {
+        this.enderecoSelecionadoId.set('');
+        this.abrirNovoEndereco();
+      } else if (this.enderecoSelecionadoId() === end.id) {
+        this.selecionarEndereco(restantes[0]);
+      }
+      this.ui.mostrarToast('Endereço excluído com sucesso.', 'info');
+    } catch {
+      this.ui.mostrarToast('Não foi possível excluir este endereço.', 'erro');
+    }
   }
 
   buscarCep(): void {

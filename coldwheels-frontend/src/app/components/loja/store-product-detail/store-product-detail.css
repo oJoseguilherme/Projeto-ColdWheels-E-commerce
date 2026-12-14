@@ -1064,7 +1064,7 @@
 .cw-cep-opt span { font-weight: 700; color: #00a650; }
 .cw-avise-form { display: grid; gap: 8px; margin-top: 6px; }
 .cw-avise-form input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
-.cw-reviews-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: start; }
+.cw-reviews-layout { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
 .cw-reviews-list { display: grid; gap: 12px; }
 .cw-review-card {
   padding: 16px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
